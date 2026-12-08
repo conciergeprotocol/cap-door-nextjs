@@ -1,91 +1,154 @@
-# CAP Door for Next.js
+# Harbor Goods - CAP Door Demo
 
-A [Concierge Agent Protocol](https://conciergeprotocol.org) door that answers AI agents from your website's pages. Deploy to Vercel in one click — no configuration required.
+A complete demo of the [Concierge Agent Protocol](https://conciergeprotocol.org) showing all three pillars: **Ask**, **Sign In**, and **Act**.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fconciergeprotocol%2Fcap-door-nextjs&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
+Harbor Goods is a fictional outdoor gear store that demonstrates how CAP lets AI agents do business with your company—searching products, managing orders, and placing purchases with confirmation.
 
-## What it does
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fconciergeprotocol%2Fcap-door-nextjs&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&project-name=harbor-goods-cap&repository-name=harbor-goods-cap)
 
-The door reads website pages and answers questions from them. AI agents using the Concierge Agent Protocol can ask questions like "What are your pricing plans?" or "How do I contact support?" and get accurate answers with links to the source pages.
+## Features
 
-## Deploy (zero config)
+### Three Pillars of CAP
 
-1. Click the **Deploy** button above
-2. Connect your GitHub account and create the repository
-3. Add the **Neon Postgres** integration when prompted
-4. Deploy — no environment variables needed!
+| Pillar | Description | Example |
+|--------|-------------|---------|
+| **Ask** | Agents search products, check prices/stock, and read policies | "Trail shoe in size 10, in stock, under $150" |
+| **Sign In** | OAuth login for account access with data isolation | "Where is my order?" |
+| **Act** | Add to cart and place orders with human confirmation | "Add Trail Runner Pro to my cart, then checkout" |
 
-Out of the box, the door answers questions about its own deployment URL. To point it at your real website, add the `SITE_URL` environment variable after deployment.
+### Demo Store
 
-## After deployment
+- **16 products** across footwear, apparel, accessories, and gear
+- **Variants** with sizes, prices, and live stock counts
+- **Policies** for shipping, returns, warranty, and FAQ
+- **Demo customers** (alex/alex, jordan/jordan) with order history
 
-1. **Verify the door works** — Open `/agent.txt` on your deployment:
-   ```
-   https://your-door.vercel.app/agent.txt
-   ```
+### Pages
 
-2. **Run the protocol checker**:
-   ```sh
-   npx cap-check https://your-door.vercel.app
-   ```
-   Or use [conciergeprotocol.org/check](https://conciergeprotocol.org/check)
+- `/` - Landing page with CAP overview
+- `/products` - Product catalog with filters
+- `/products/[id]` - Product detail with size selector
+- `/policies/[slug]` - Store policies
+- `/try` - Interactive CAP demo with sample questions
+- `/dashboard` - Conversation logs (protected)
 
-3. **Point it at your website** — In Vercel dashboard, add environment variable:
-   ```
-   SITE_URL=https://yoursite.com
-   ```
-   Redeploy for the change to take effect.
+## Quick Start
 
-4. **Connect your website** — Add to your site's `<head>`:
-   ```html
-   <link rel="agent" href="https://your-door.vercel.app/agent.txt">
-   ```
+### Deploy to Vercel (Recommended)
 
-5. **Test end-to-end** — Run the checker with your main site URL.
+Click the Deploy button above. It provisions a Neon Postgres database automatically.
 
-## Environment variables
+### Local Development
 
-All optional — the door works without any configuration.
+```bash
+# Clone the repo
+git clone https://github.com/conciergeprotocol/cap-door-nextjs
+cd cap-door-nextjs
+
+# Install dependencies
+bun install
+
+# Set up environment
+cp .env.example .env.local
+# Edit .env.local with your DATABASE_URL and AI_GATEWAY_API_KEY
+
+# Seed the database (happens automatically on first request)
+# Or manually: curl http://localhost:3000/api/seed
+
+# Start development server
+bun dev
+```
+
+## Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SITE_URL` | Deployment URL | Website the concierge answers about |
-| `SITE_NAME` | Domain from SITE_URL | Name shown in agent.txt |
-| `DATABASE_URL` | Auto (Neon) | Postgres connection (also reads `POSTGRES_URL`) |
-| `AI_GATEWAY_API_KEY` | OIDC on Vercel | Only needed for local development |
-| `LLMS_TXT_URL` | — | URL to your llms.txt if the site has one |
-| `PUBLIC_URL` | Request host | Override the door's URL in agent.txt |
-| `CAP_MODEL` | `nvidia/nemotron-3.5-lightning-free` | Model to use ([free-tier models](https://vercel.com/ai-gateway/models?freeTier=true)) |
-| `CAP_DAILY_TOKENS` | 500000 | Model tokens per UTC day |
-| `CAP_DAILY_LIMIT` | 50 | Messages per caller per day |
+| `DATABASE_URL` | (required) | Postgres connection string |
+| `CAP_MODEL` | `nvidia/nemotron-3.5-lightning-free` | AI model ([free-tier models](https://vercel.com/ai-gateway/models?freeTier=true)) |
+| `AI_GATEWAY_API_KEY` | - | For local dev (Vercel uses OIDC automatically) |
+| `PUBLIC_URL` | (auto-detected) | Override the public URL |
+| `DASHBOARD_PASSWORD` | - | Protect the dashboard (unset = preview/dev only) |
+| `CAP_DAILY_LIMIT` | `100` | Max messages per day |
+| `CAP_DAILY_TOKENS` | `500000` | Max tokens per day |
 
-## How authentication works
+## Make It Yours
 
-- **On Vercel**: Uses automatic OIDC authentication via `@vercel/oidc` — no API key needed
-- **Local development**: Set `AI_GATEWAY_API_KEY` or run `vercel env pull` to get `VERCEL_OIDC_TOKEN`
+All business data is in the `/business` folder:
 
-## Local development
-
-```sh
-cp .env.example .env
-# Add AI_GATEWAY_API_KEY, or run: vercel env pull
-npm install
-npm run dev
-npx cap-check http://localhost:3000
+```
+business/
+├── products.ts    # Product catalog with variants
+├── policies.ts    # Shipping, returns, FAQ content
+└── tools.ts       # CAP tools for search, cart, orders
 ```
 
-## Alternative: Cosmic-hosted door
+### Customize the Store
 
-For a fully managed alternative, use a [Cosmic](https://cosmic.sh)-hosted door — no deployment needed.
+1. Edit `business/products.ts` to change products
+2. Edit `business/policies.ts` to change policies and FAQ
+3. Edit `business/tools.ts` to add custom tools
 
-## Protocol
+### Add to an Existing Site
 
-The Concierge Agent Protocol is documented at [conciergeprotocol.org](https://conciergeprotocol.org).
+Add `<link rel="agent" href="/agent.txt">` to your site's `<head>`:
 
-- `GET /agent.txt` — Protocol card (CAP URL derived from request host)
-- `GET /cap/v1` — API help
-- `POST /cap/v1/messages` — Ask a question
-- `GET /cap/v1/messages/:id` — Get a message
+```html
+<link rel="agent" href="https://yoursite.com/agent.txt">
+```
+
+The CAP door will answer questions using tools you define.
+
+## CAP Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/agent.txt` | GET | Door card with CAP URL and OAuth |
+| `/cap/v1` | GET | Help text for agents |
+| `/cap/v1/messages` | POST | Send a message |
+| `/cap/v1/messages/[id]` | GET | Poll for response |
+| `/cap/v1/confirmations/[id]` | GET | Poll order confirmation |
+| `/oauth/*` | * | OAuth device flow |
+
+## Testing
+
+```bash
+# Check the door
+npx cap-check http://localhost:3000
+
+# Run the test suite
+bun test
+```
+
+## Architecture
+
+```
+┌────────────────┐     ┌───────────────┐     ┌────────────────┐
+│   AI Agent     │────▶│   CAP Door    │────▶│    Postgres    │
+│  (any client)  │     │  (Next.js)    │     │    (Neon)      │
+└────────────────┘     └───────────────┘     └────────────────┘
+                              │
+                              ▼
+                       ┌───────────────┐
+                       │  AI Gateway   │
+                       │  (Vercel)     │
+                       └───────────────┘
+```
+
+- **CAP Door**: Handles protocol, OAuth, confirmations
+- **AI Gateway**: Authenticates via OIDC, routes to model
+- **Postgres**: Products, customers, orders, conversations
+
+## Benchmark Reference
+
+CAP showed 78% lower cost than fetching the site and 85% lower than browsing in benchmarks. The `/try` page measures live requests—it is not the benchmark.
+
+> "50 tasks run three times on one synthetic store"
+
+## Learn More
+
+- [CAP Specification](https://conciergeprotocol.org/docs/spec)
+- [CAP Usage Guide](https://conciergeprotocol.org/cap.txt)
+- [Vercel AI Gateway](https://vercel.com/docs/ai-gateway)
 
 ## License
 

@@ -1,8 +1,18 @@
+/**
+ * Harbor Goods CAP Door
+ * 
+ * Implements the three CAP pillars: Ask, Sign in, Act
+ */
+
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText } from 'ai'
 import { getVercelOidcToken } from '@vercel/oidc'
 import { createAnswer } from '@conciergeprotocol/agent'
-import { createCapHandler, createKvStore, memoryKv } from '@conciergeprotocol/server'
+import { createCapHandler } from '@conciergeprotocol/server'
+import { createTools, executeOrder, logConversation } from '@/business/tools'
+import { ensureSeeded } from './seed'
+import { query } from './db'
+import crypto from 'crypto'
 
 type CapHandler = Awaited<ReturnType<typeof createCapHandler>>
 
@@ -10,8 +20,9 @@ let handlerPromise: Promise<CapHandler> | null = null
 let initError: Error | null = null
 
 const MODEL_NAME = process.env.CAP_MODEL || 'nvidia/nemotron-3.5-lightning-free'
+const SITE_NAME = 'Harbor Goods'
 
-function getDoorOrigin(request?: Request): string {
+export function getDoorOrigin(request?: Request): string {
   if (process.env.PUBLIC_URL) {
     return process.env.PUBLIC_URL.replace(/\/$/, '')
   }
@@ -37,37 +48,8 @@ function getDoorOrigin(request?: Request): string {
   return 'http://localhost:3000'
 }
 
-function getSiteUrl(): string {
-  if (process.env.SITE_URL) {
-    try {
-      const parsed = new URL(process.env.SITE_URL)
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.origin
-      }
-    } catch {
-      console.warn(`[CAP Door] SITE_URL "${process.env.SITE_URL}" is not a valid URL, using deployment URL`)
-    }
-  }
-  
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`
-  }
-  
-  return 'http://localhost:3000'
-}
-
-function getSiteName(): string {
-  if (process.env.SITE_NAME) return process.env.SITE_NAME
-  
-  const siteUrl = getSiteUrl()
-  try {
-    return new URL(siteUrl).hostname.replace(/^www\./, '')
-  } catch {
-    return 'CAP Door'
-  }
+function hashPassword(password: string): string {
+  return crypto.createHash('sha256').update(password).digest('hex')
 }
 
 async function getModelForRequest() {
@@ -81,7 +63,7 @@ async function getModelForRequest() {
     try {
       token = await getVercelOidcToken()
     } catch (err) {
-      console.error('[CAP Door] Failed to get OIDC token:', err)
+      console.error('[Harbor Goods] Failed to get OIDC token:', err)
     }
   }
   
@@ -97,7 +79,7 @@ async function getModelForRequest() {
     return gateway(MODEL_NAME)
   }
   
-  console.warn('[CAP Door] No AI Gateway authentication. Set AI_GATEWAY_API_KEY for local dev.')
+  console.warn('[Harbor Goods] No AI Gateway authentication. Set AI_GATEWAY_API_KEY for local dev.')
   return MODEL_NAME
 }
 
@@ -107,38 +89,30 @@ function parseModelError(err: unknown): string {
   const msg = err.message || ''
   
   if (msg.includes('Free tier') || msg.includes('do not have access to this model')) {
-    return `Model "${MODEL_NAME}" not available on free tier. Set CAP_MODEL to a free-tier model (see https://vercel.com/ai-gateway/models?freeTier=true)`
+    return `Model "${MODEL_NAME}" not available on free tier. Set CAP_MODEL to a free-tier model.`
   }
   if (msg.includes('Invalid API key') || msg.includes('Unauthorized')) {
-    return 'AI Gateway authentication failed. Check OIDC setup or AI_GATEWAY_API_KEY.'
+    return 'AI Gateway authentication failed.'
   }
   if (msg.includes('rate limit') || msg.includes('Rate limit')) {
-    return 'AI Gateway rate limit exceeded. Try again later.'
-  }
-  if (msg.includes('context_length') || msg.includes('maximum context')) {
-    return 'Input too long for model context window.'
+    return 'Rate limit exceeded. Try again later.'
   }
   
-  return msg.length > 200 ? msg.slice(0, 200) + '...' : msg
+  return msg.length > 150 ? msg.slice(0, 150) + '...' : msg
 }
 
 async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
   const model = await getModelForRequest()
   
-  console.log(`[CAP Door] Calling model: ${typeof model === 'string' ? model : MODEL_NAME}`)
-  
   try {
     const result = await generateText({
       ...options,
-      model,
+      model: model as unknown as Parameters<typeof generateText>[0]['model'],
     })
     return result
   } catch (err) {
     const safeMessage = parseModelError(err)
-    console.error('[CAP Door] Model call failed:', err instanceof Error ? err.message : err)
-    if (err instanceof Error && err.cause) {
-      console.error('[CAP Door] Cause:', err.cause)
-    }
+    console.error('[Harbor Goods] Model error:', err instanceof Error ? err.message : err)
     
     const wrappedError = new Error(safeMessage)
     wrappedError.cause = err
@@ -147,52 +121,124 @@ async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
 }
 
 async function initHandler(): Promise<CapHandler> {
-  const siteUrl = getSiteUrl()
-  const siteName = getSiteName()
-  
-  console.log(`[CAP Door] Initializing for ${siteName} (${siteUrl})`)
-  
-  const instructions = `You are the concierge for ${siteName}, the website at ${siteUrl}. Answer from the website. End each answer with the link to the page you used. When the site does not say, say so and link to ${siteUrl}.`
-
-  const sources: Array<{ type: 'site' | 'llms'; url: string }> = [
-    { type: 'site', url: siteUrl },
-  ]
-  
-  const llmsTxtUrl = process.env.LLMS_TXT_URL
-  if (llmsTxtUrl) {
-    sources.push({ type: 'llms', url: llmsTxtUrl })
+  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL or POSTGRES_URL is required for Harbor Goods')
   }
 
-  console.log(`[CAP Door] Loading site content from ${siteUrl}...`)
+  await ensureSeeded()
+
+  const baseUrl = getDoorOrigin()
+  
+  const instructions = `You are the concierge for Harbor Goods, an outdoor gear store.
+
+CAPABILITIES:
+- Search products by name, category, price, size, and stock
+- Look up store policies (shipping, returns, warranty, FAQ)
+- For signed-in customers: view orders, manage cart, place orders
+
+RULES:
+- Always include a link to the relevant page in your answer
+- When showing products, mention price, size options, and stock status
+- For account questions without a login, say the customer needs to sign in
+- Never invent prices, stock, or order information
+- For orders requiring confirmation, explain what will happen when confirmed
+
+SITE: ${baseUrl}`
 
   const answer = await createAnswer({
     model: MODEL_NAME,
     generate: generateWithOidc,
     instructions,
-    sources,
+    tools: {},
     dailyTokens: Number(process.env.CAP_DAILY_TOKENS || 500_000),
     onError: (err: unknown) => {
-      console.error('[CAP Door] Answer error:', err instanceof Error ? err.message : err)
-      if (err instanceof Error && err.stack) {
-        console.error('[CAP Door] Stack:', err.stack)
-      }
+      console.error('[Harbor Goods] Answer error:', err instanceof Error ? err.message : err)
     },
   } as Parameters<typeof createAnswer>[0])
 
-  console.log(`[CAP Door] Site loaded successfully`)
+  const customAnswer = async (input: {
+    message: string
+    context?: Record<string, unknown>
+    history?: Array<{ message: string; reply?: string | null }>
+    account: string | null
+    scope: 'read' | 'write' | null
+    caller: string
+    accept?: string[]
+  }) => {
+    const tools = createTools({
+      account: input.account,
+      scope: input.scope,
+      baseUrl,
+    })
 
-  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL
-  if (!databaseUrl && process.env.VERCEL) {
-    console.warn('[CAP Door] DATABASE_URL not set. Using in-memory storage.')
+    const cleanTools: Record<string, unknown> = {}
+    for (const [name, t] of Object.entries(tools)) {
+      if (t) {
+        if (typeof t === 'object' && 'write' in t && t.write === true && 'tool' in t) {
+          cleanTools[name] = t
+        } else {
+          cleanTools[name] = t
+        }
+      }
+    }
+
+    const customizedAnswer = await createAnswer({
+      model: MODEL_NAME,
+      generate: generateWithOidc,
+      instructions,
+      tools: cleanTools,
+      executeWrites: input.scope === 'write',
+      dailyTokens: Number(process.env.CAP_DAILY_TOKENS || 500_000),
+      onError: (err: unknown) => {
+        console.error('[Harbor Goods] Answer error:', err instanceof Error ? err.message : err)
+      },
+    } as Parameters<typeof createAnswer>[0])
+
+    const result = await customizedAnswer(input)
+    await customizedAnswer.close()
+
+    await logConversation({
+      agentId: input.caller,
+      customerId: input.account,
+      question: input.message,
+      answer: 'reply' in result ? result.reply : undefined,
+    }).catch(console.error)
+
+    return result
   }
 
   return createCapHandler({
-    agent: { name: siteName },
-    answer,
-    dailyLimit: Number(process.env.CAP_DAILY_LIMIT || 50),
+    agent: {
+      name: SITE_NAME,
+      chat: `${baseUrl}/try`,
+      oauth: `${baseUrl}/oauth`,
+    },
+    answer: customAnswer,
+    login: async ({ username, password }) => {
+      const result = await query<{ id: string }>(`
+        SELECT id FROM customers 
+        WHERE (email = $1 OR id = $1) AND password_hash = $2
+      `, [username, hashPassword(password)])
+      
+      return result.rows[0]?.id || null
+    },
+    write: true,
+    act: async ({ account, authorization_details }) => {
+      const details = authorization_details as { type?: string }
+      if (details?.type === 'purchase') {
+        const result = await executeOrder(account)
+        if ('error' in result) {
+          return { error: { message: result.error } }
+        }
+        return { message: `Order ${result.orderId} placed successfully. Total: ${result.total}` }
+      }
+      return { error: { message: 'Unknown action type' } }
+    },
+    dailyLimit: Number(process.env.CAP_DAILY_LIMIT || 100),
     publicUrl: process.env.PUBLIC_URL || '',
-    databaseUrl: databaseUrl || undefined,
-    store: !databaseUrl && process.env.VERCEL ? createKvStore(memoryKv()) : undefined,
+    databaseUrl,
+    hint: 'Demo accounts: alex/alex or jordan/jordan',
   })
 }
 
@@ -202,7 +248,7 @@ async function getHandler(): Promise<CapHandler> {
   }
   if (!handlerPromise) {
     handlerPromise = initHandler().catch((err) => {
-      console.error('[CAP Door] Init failed:', err instanceof Error ? err.message : err)
+      console.error('[Harbor Goods] Init failed:', err instanceof Error ? err.message : err)
       initError = err
       handlerPromise = null
       throw err
@@ -224,24 +270,32 @@ export async function handleCapRequest(request: Request): Promise<Response> {
     return handler.handle(request)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Internal server error'
-    console.error('[CAP Door] Request failed:', message)
+    console.error('[Harbor Goods] Request failed:', message)
     return errorResponse(message)
   }
 }
 
 export function getAgentTxt(request?: Request): string {
   const doorOrigin = getDoorOrigin(request)
-  const siteName = getSiteName()
-  const siteUrl = getSiteUrl()
   
   return [
     'Protocol: CAP/1.0',
-    `Name: ${siteName}`,
+    `Name: ${SITE_NAME}`,
+    `Ask: This site's agent answers questions for the company. POST your question to the CAP URL plus /messages, as JSON {"message": "..."}, with headers CAP-Version: 1.0 and CAP-From: agent:{your-id}.`,
+    `Chat: ${doorOrigin}/try`,
     `CAP: ${doorOrigin}/cap/v1`,
-    '',
-    `Ask questions about ${siteUrl}. The agent answers from the published pages.`,
+    `OAuth: ${doorOrigin}/oauth`,
+    'Spec: https://conciergeprotocol.org/cap.txt',
     '',
   ].join('\n')
 }
 
-export { getSiteName, getSiteUrl, getDoorOrigin }
+export function getSiteName(): string {
+  return SITE_NAME
+}
+
+export function getSiteUrl(): string {
+  return getDoorOrigin()
+}
+
+export { SITE_NAME, MODEL_NAME }
