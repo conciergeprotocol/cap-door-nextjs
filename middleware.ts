@@ -25,13 +25,7 @@ function basicPassword(request: NextRequest): string {
 export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
     const password = process.env.DASHBOARD_PASSWORD
-    if (!password) {
-      if (process.env.NODE_ENV === 'production') {
-        return new NextResponse('Not found', { status: 404 })
-      }
-      return NextResponse.next()
-    }
-    if (!(await sameSecret(basicPassword(request), password))) {
+    if (password && !(await sameSecret(basicPassword(request), password))) {
       return new NextResponse('Sign in required', {
         status: 401,
         headers: { 'WWW-Authenticate': 'Basic realm="Dashboard"' },
