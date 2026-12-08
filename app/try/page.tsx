@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Markdown } from '@/components/Markdown'
@@ -48,6 +48,8 @@ export default function TryPage() {
   const [loading, setLoading] = useState(false)
   const [agentTxt, setAgentTxt] = useState('')
   const [showRaw, setShowRaw] = useState(false)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const lastAssistantRef = useRef<HTMLDivElement>(null)
   const [compareResult, setCompareResult] = useState<CompareResult | null>(null)
   const [compareError, setCompareError] = useState<string | null>(null)
   const [comparing, setComparing] = useState(false)
@@ -66,6 +68,16 @@ export default function TryPage() {
       setInput(q)
     }
   }, [searchParams])
+
+  // Scroll to the start of the newest assistant message
+  useEffect(() => {
+    if (messages.length > 0 && messages[messages.length - 1].role === 'assistant') {
+      // Small delay to ensure the DOM has updated
+      setTimeout(() => {
+        lastAssistantRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 100)
+    }
+  }, [messages])
 
   const sendMessage = async (message: string) => {
     if (!message.trim() || loading) return
@@ -211,25 +223,32 @@ export default function TryPage() {
                     </div>
                   ) : (
                     <div className="messages-list">
-                      {messages.map((msg, i) => (
-                        <div key={i} className={`message ${msg.role}`}>
-                          <div className="message-bubble">
-                            {msg.role === 'assistant' ? (
-                              <>
-                                <Markdown content={msg.content} className="message-content" />
-                                {msg.items && msg.items.length > 0 && (
-                                  <CardList cards={msg.items} />
-                                )}
-                              </>
-                            ) : (
-                              <div className="message-content">{msg.content}</div>
-                            )}
-                            {msg.time && (
-                              <div className="message-time">{(msg.time / 1000).toFixed(1)}s</div>
-                            )}
+                      {messages.map((msg, i) => {
+                        const isLastAssistant = msg.role === 'assistant' && i === messages.length - 1
+                        return (
+                          <div 
+                            key={i} 
+                            className={`message ${msg.role}`}
+                            ref={isLastAssistant ? lastAssistantRef : undefined}
+                          >
+                            <div className="message-bubble">
+                              {msg.role === 'assistant' ? (
+                                <>
+                                  <Markdown content={msg.content} className="message-content" />
+                                  {msg.items && msg.items.length > 0 && (
+                                    <CardList cards={msg.items} />
+                                  )}
+                                </>
+                              ) : (
+                                <div className="message-content">{msg.content}</div>
+                              )}
+                              {msg.time && (
+                                <div className="message-time">{(msg.time / 1000).toFixed(1)}s</div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                       {loading && (
                         <div className="message assistant">
                           <div className="message-bubble">

@@ -106,8 +106,8 @@ export function createTools(ctx: ToolContext) {
 
         const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
-        const result = await query<Product & Variant>(`
-          SELECT DISTINCT p.id, p.name, p.description, p.category, 
+        const result = await query<Product & Variant & { image_url: string }>(`
+          SELECT DISTINCT p.id, p.name, p.description, p.category, p.image_url,
                  v.size, v.price, v.stock, v.id as variant_id
           FROM products p
           JOIN variants v ON v.product_id = p.id
@@ -124,6 +124,7 @@ export function createTools(ctx: ToolContext) {
           type: 'product' as const,
           title: r.name,
           url: `${baseUrl}/products/${r.id}?size=${encodeURIComponent(r.size)}`,
+          image: r.image_url,
           price: `$${Number(r.price).toFixed(2)}`,
           size: r.size,
           stock: r.stock > 5 ? 'In Stock' : r.stock > 0 ? `${r.stock} left` : 'Out of Stock',
@@ -139,7 +140,7 @@ export function createTools(ctx: ToolContext) {
         productId: z.string().describe('Product ID like "trail-runner-pro"'),
       }),
       execute: async ({ productId }) => {
-        const productResult = await query<Product>(`
+        const productResult = await query<Product & { image_url: string }>(`
           SELECT * FROM products WHERE id = $1
         `, [productId])
 
@@ -162,6 +163,7 @@ export function createTools(ctx: ToolContext) {
           type: 'product' as const,
           title: product.name,
           url: `${baseUrl}/products/${product.id}`,
+          image: product.image_url,
           description: product.description,
           category: product.category,
           variants,
