@@ -79,6 +79,19 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+a:focus:not(:focus-visible) {
+  outline: none;
+}
+
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 code {
   font-family: var(--font-mono);
   font-size: 0.9em;
@@ -143,7 +156,16 @@ pre code {
 }
 
 .btn-primary:hover {
-  background: var(--gray-800);
+  opacity: 0.9;
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.btn-primary:focus:not(:focus-visible) {
+  outline: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -153,7 +175,7 @@ pre code {
     border-color: var(--paper);
   }
   .btn-primary:hover {
-    background: var(--gray-200);
+    opacity: 0.9;
   }
 }
 
@@ -165,6 +187,15 @@ pre code {
 
 .btn-secondary:hover {
   background: var(--gray-100);
+}
+
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.btn-secondary:focus:not(:focus-visible) {
+  outline: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1630,37 +1661,48 @@ button:hover,
   color: var(--muted);
 }
 
-.cap-badge {
-  display: inline-flex;
-  align-items: center;
+/* CAP Badge Section */
+.cap-badge-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background: var(--navy);
-  color: white;
-  border-radius: 6px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  transition: all 0.15s ease;
 }
 
-.cap-badge:hover {
-  background: var(--gray-800);
-  opacity: 1;
+.cap-badge-link {
+  display: inline-block;
+  line-height: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  .cap-badge {
-    background: var(--gray-100);
-    color: var(--navy);
+.cap-badge-link:hover {
+  opacity: 0.9;
+}
+
+.cap-badge-link img {
+  display: block;
+}
+
+.cap-badge-text {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.cap-badge-text a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.cap-badge-text a:hover {
+  opacity: 0.8;
+}
+
+@media (max-width: 768px) {
+  .cap-badge-section {
+    align-items: center;
+    text-align: center;
   }
-  .cap-badge:hover {
-    background: white;
-  }
-}
-
-.cap-badge svg {
-  width: 18px;
-  height: 18px;
 }
 
 /* ===== Fixed Policies Page Styles ===== */
@@ -1817,6 +1859,50 @@ button:hover,
 .header-cta {
   padding: 0.5rem 1rem;
   font-size: 0.8125rem;
+}
+
+/* Override nav styles for the CTA button - ensure full button styling */
+.header-nav .header-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.header-nav .header-cta:hover {
+  opacity: 0.9;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.header-nav .header-cta:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.header-nav .header-cta:focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .header-nav .header-cta {
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--paper);
+  }
+  .header-nav .header-cta:hover {
+    opacity: 0.9;
+    color: var(--ink);
+  }
 }
 
 @media (max-width: 600px) {
@@ -2469,33 +2555,39 @@ html, body {
 
 .modern-input-container {
   display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
   border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--background);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .modern-input-container:focus-within {
   border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(223, 167, 92, 0.1);
 }
 
 .modern-input-container textarea {
   flex: 1;
-  border: none;
+  border: 0;
   outline: none;
   background: transparent;
+  box-shadow: none;
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   resize: none;
-  min-height: 24px;
+  min-height: 22px;
   max-height: 200px;
   padding: 0;
   color: var(--foreground);
+}
+
+.modern-input-container textarea:focus {
+  outline: none;
+  border: 0;
+  box-shadow: none;
 }
 
 .modern-input-container textarea::placeholder {
@@ -2510,8 +2602,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: none;
   background: var(--ink);
@@ -2522,8 +2614,7 @@ html, body {
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--gray-800);
-  transform: scale(1.05);
+  opacity: 0.85;
 }
 
 .send-btn:disabled {
@@ -2531,12 +2622,14 @@ html, body {
   cursor: not-allowed;
 }
 
+/* Stop button matches theme - neutral dark, not red */
 .send-btn.stop {
-  background: #dc2626;
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .send-btn.stop:hover {
-  background: #b91c1c;
+  opacity: 0.85;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2545,13 +2638,9 @@ html, body {
     color: var(--ink);
   }
   
-  .send-btn:hover:not(:disabled) {
-    background: var(--gray-200);
-  }
-  
   .send-btn.stop {
-    background: #dc2626;
-    color: white;
+    background: var(--paper);
+    color: var(--ink);
   }
 }
 
@@ -2580,7 +2669,7 @@ html, body {
 /* Mobile adjustments for modern input */
 @media (max-width: 600px) {
   .modern-input-container {
-    padding: 0.625rem;
+    padding: 0.625rem 0.625rem 0.625rem 0.875rem;
     border-radius: 20px;
   }
   
@@ -2589,8 +2678,8 @@ html, body {
   }
   
   .send-btn {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
   
   .send-btn svg {

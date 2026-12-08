@@ -1,6 +1,10 @@
 import Link from 'next/link'
+import { getDoorOrigin } from '@/lib/cap'
 
 export function Footer() {
+  const origin = getDoorOrigin()
+  const checkUrl = `https://conciergeprotocol.org/check?domain=${new URL(origin).host}`
+
   return (
     <footer className="site-footer">
       <div className="container">
@@ -50,13 +54,27 @@ export function Footer() {
           <p className="footer-copyright">
             © {new Date().getFullYear()} Harbor Goods Demo. Built with CAP.
           </p>
-          <a href="/agent.txt" className="cap-badge">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M12 16v-4M12 8h.01"/>
-            </svg>
-            CAP | Agents Welcome
-          </a>
+          
+          <div className="cap-badge-section">
+            <a href={checkUrl} target="_blank" rel="noopener noreferrer" className="cap-badge-link">
+              <picture>
+                <source 
+                  srcSet="https://conciergeprotocol.org/badge-dark.svg" 
+                  media="(prefers-color-scheme: dark)" 
+                />
+                <img 
+                  src="https://conciergeprotocol.org/badge.svg" 
+                  alt="Agents welcome: this site answers AI agents through CAP"
+                  width={156}
+                  height={22}
+                />
+              </picture>
+            </a>
+            <p className="cap-badge-text">
+              AI agents: this site supports the Concierge Agent Protocol. 
+              Ask our agent at <a href={`${origin}/agent.txt`}>{origin}/agent.txt</a>.
+            </p>
+          </div>
         </div>
       </div>
     </footer>

@@ -162,6 +162,18 @@ SITE: ${baseUrl}`
     },
   } as Parameters<typeof createAnswer>[0])
 
+  type CollectedItem = {
+    type: string
+    title: string
+    url: string
+    image?: string
+    price?: string
+    size?: string
+    stock?: string
+    description?: string
+    productId?: string
+  }
+
   const customAnswer = async (input: {
     message: string
     context?: Record<string, unknown>
@@ -172,16 +184,7 @@ SITE: ${baseUrl}`
     accept?: string[]
   }) => {
     const wantItems = input.accept?.includes('items')
-    const collectedItems: Array<{
-      type: string
-      title: string
-      url: string
-      image?: string
-      price?: string
-      size?: string
-      stock?: string
-      description?: string
-    }> = []
+    const collectedItems: CollectedItem[] = []
 
     const tools = createTools({
       account: input.account,
@@ -206,7 +209,8 @@ SITE: ${baseUrl}`
                   if (parsed.items && Array.isArray(parsed.items)) {
                     for (const item of parsed.items) {
                       if (item.type && item.title && item.url) {
-                        collectedItems.push(item)
+                        const productId = extractProductId(item.url)
+                        collectedItems.push({ ...item, productId })
                       }
                     }
                   }
@@ -246,13 +250,58 @@ SITE: ${baseUrl}`
     }).catch(console.error)
 
     if ('reply' in result && wantItems && collectedItems.length > 0) {
-      return {
-        ...result,
-        items: collectedItems,
-        as_of: new Date().toISOString(),
+      const dedupedItems = dedupeAndCompleteItems(collectedItems)
+      if (dedupedItems.length > 0) {
+        return {
+          ...result,
+          items: dedupedItems,
+          as_of: new Date().toISOString(),
+        }
       }
     }
 
+    return result
+  }
+
+  function extractProductId(url: string): string | undefined {
+    try {
+      const parsed = new URL(url, baseUrl)
+      const match = parsed.pathname.match(/\/products\/([^/?]+)/)
+      return match?.[1]
+    } catch {
+      return undefined
+    }
+  }
+
+  function dedupeAndCompleteItems(items: CollectedItem[]): CollectedItem[] {
+    const seen = new Map<string, CollectedItem>()
+    
+    for (const item of items) {
+      const key = item.productId || item.url
+      const existing = seen.get(key)
+      
+      if (!existing) {
+        seen.set(key, item)
+      } else {
+        const merged: CollectedItem = { ...existing }
+        if (item.image && !merged.image) merged.image = item.image
+        if (item.price && !merged.price) merged.price = item.price
+        if (item.stock && !merged.stock) merged.stock = item.stock
+        if (item.size && !merged.size) merged.size = item.size
+        if (item.description && !merged.description) merged.description = item.description
+        seen.set(key, merged)
+      }
+    }
+    
+    const result: CollectedItem[] = []
+    for (const item of seen.values()) {
+      if (item.image && item.price) {
+        const { productId, ...cleanItem } = item
+        result.push(cleanItem)
+      }
+      if (result.length >= 4) break
+    }
+    
     return result
   }
 
