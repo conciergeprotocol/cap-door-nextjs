@@ -1,4 +1,5 @@
 import { createOpenAI } from '@ai-sdk/openai'
+import { generateText } from 'ai'
 import { getVercelOidcToken } from '@vercel/oidc'
 import { createAnswer } from '@conciergeprotocol/agent'
 import { createCapHandler, createKvStore, memoryKv } from '@conciergeprotocol/server'
@@ -7,6 +8,8 @@ type CapHandler = Awaited<ReturnType<typeof createCapHandler>>
 
 let handlerPromise: Promise<CapHandler> | null = null
 let initError: Error | null = null
+
+const MODEL_NAME = process.env.CAP_MODEL || 'anthropic/claude-sonnet-4.5'
 
 function getDoorOrigin(request?: Request): string {
   if (process.env.PUBLIC_URL) {
@@ -67,38 +70,55 @@ function getSiteName(): string {
   }
 }
 
-async function createModel() {
-  const modelName = process.env.CAP_MODEL || 'anthropic/claude-sonnet-4.5'
-  
+async function getModelForRequest() {
   if (process.env.AI_GATEWAY_API_KEY) {
-    return modelName
+    return MODEL_NAME
   }
+  
+  let token: string | undefined
   
   if (process.env.VERCEL) {
     try {
-      const token = await getVercelOidcToken()
-      if (token) {
-        const gateway = createOpenAI({
-          apiKey: token,
-          baseURL: 'https://ai-gateway.vercel.sh/v1',
-        })
-        return gateway(modelName)
-      }
+      token = await getVercelOidcToken()
     } catch (err) {
-      console.warn('[CAP Door] Failed to get OIDC token:', err)
+      console.error('[CAP Door] Failed to get OIDC token:', err)
     }
   }
   
-  if (process.env.VERCEL_OIDC_TOKEN) {
-    const gateway = createOpenAI({
-      apiKey: process.env.VERCEL_OIDC_TOKEN,
-      baseURL: 'https://ai-gateway.vercel.sh/v1',
-    })
-    return gateway(modelName)
+  if (!token && process.env.VERCEL_OIDC_TOKEN) {
+    token = process.env.VERCEL_OIDC_TOKEN
   }
   
-  console.warn('[CAP Door] No AI Gateway authentication available. Set AI_GATEWAY_API_KEY for local development.')
-  return modelName
+  if (token) {
+    const gateway = createOpenAI({
+      apiKey: token,
+      baseURL: 'https://ai-gateway.vercel.sh/v1',
+    })
+    return gateway(MODEL_NAME)
+  }
+  
+  console.warn('[CAP Door] No AI Gateway authentication. Set AI_GATEWAY_API_KEY for local dev.')
+  return MODEL_NAME
+}
+
+async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
+  const model = await getModelForRequest()
+  
+  console.log(`[CAP Door] Calling model: ${typeof model === 'string' ? model : MODEL_NAME}`)
+  
+  try {
+    const result = await generateText({
+      ...options,
+      model,
+    })
+    return result
+  } catch (err) {
+    console.error('[CAP Door] Model call failed:', err instanceof Error ? err.message : err)
+    if (err instanceof Error && err.cause) {
+      console.error('[CAP Door] Cause:', err.cause)
+    }
+    throw err
+  }
 }
 
 async function initHandler(): Promise<CapHandler> {
@@ -118,18 +138,27 @@ async function initHandler(): Promise<CapHandler> {
     sources.push({ type: 'llms', url: llmsTxtUrl })
   }
 
-  const model = await createModel()
+  console.log(`[CAP Door] Loading site content from ${siteUrl}...`)
 
   const answer = await createAnswer({
-    model,
+    model: MODEL_NAME,
+    generate: generateWithOidc,
     instructions,
     sources,
     dailyTokens: Number(process.env.CAP_DAILY_TOKENS || 500_000),
-  })
+    onError: (err: unknown) => {
+      console.error('[CAP Door] Answer error:', err instanceof Error ? err.message : err)
+      if (err instanceof Error && err.stack) {
+        console.error('[CAP Door] Stack:', err.stack)
+      }
+    },
+  } as Parameters<typeof createAnswer>[0])
+
+  console.log(`[CAP Door] Site loaded successfully`)
 
   const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL
   if (!databaseUrl && process.env.VERCEL) {
-    console.warn('[CAP Door] DATABASE_URL not set. Using in-memory storage (messages lost between requests).')
+    console.warn('[CAP Door] DATABASE_URL not set. Using in-memory storage.')
   }
 
   return createCapHandler({
@@ -148,6 +177,7 @@ async function getHandler(): Promise<CapHandler> {
   }
   if (!handlerPromise) {
     handlerPromise = initHandler().catch((err) => {
+      console.error('[CAP Door] Init failed:', err instanceof Error ? err.message : err)
       initError = err
       handlerPromise = null
       throw err
