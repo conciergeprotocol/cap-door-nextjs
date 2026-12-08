@@ -24,10 +24,6 @@ function getBaseUrl(): string {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const headersList = await headers()
-  const host = headersList.get('host') || 'localhost:3000'
-  const proto = headersList.get('x-forwarded-proto') || 'https'
-  const requestUrl = `${proto}://${host}`
   const baseUrl = getBaseUrl()
 
   return {
@@ -51,9 +47,6 @@ export async function generateMetadata(): Promise<Metadata> {
         'max-image-preview': 'large',
         'max-snippet': -1,
       },
-    },
-    alternates: {
-      canonical: requestUrl,
     },
     openGraph: {
       title: 'Harbor Goods',

@@ -99,6 +99,8 @@ That stops being a good idea somewhere around a hundred products, when the promp
 | `/oauth` | Device login |
 | `/try` | The page a person uses |
 
+An ask waits up to 4 minutes for the model, then returns the answer in that same response. The try page stops polling after 90 seconds and shows an error instead of leaving the box on "working".
+
 ## License
 
 Apache 2.0
