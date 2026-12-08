@@ -734,7 +734,6 @@ button:hover,
 }
 
 .message-bubble {
-  max-width: 85%;
   padding: 0.75rem 1rem;
   border-radius: 12px;
   font-size: 0.875rem;
@@ -745,12 +744,14 @@ button:hover,
 .message.user .message-bubble {
   background: var(--navy);
   color: white;
+  max-width: 80%;
 }
 
 .message.assistant .message-bubble {
   background: white;
   border: 1px solid var(--border);
-  max-width: 100%;
+  width: 100%;
+  max-width: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -760,7 +761,6 @@ button:hover,
 }
 
 .message-content {
-  white-space: pre-wrap;
   word-wrap: break-word;
   overflow-wrap: break-word;
 }
@@ -1313,36 +1313,38 @@ button:hover,
   line-height: 1.5;
 }
 
-/* Tighter paragraph spacing */
+/* Tight paragraph spacing - use !important to override UA styles */
+.markdown-content p,
 .markdown-content .markdown-p {
-  margin: 0 0 0.5em 0;
+  margin: 0 0 0.5em 0 !important;
 }
 
-.markdown-content .markdown-p:first-child {
-  margin-top: 0;
+/* Lists: tight margins - use !important to override UA styles */
+.markdown-content ul,
+.markdown-content ol,
+.markdown-content .markdown-list {
+  margin: 0.25em 0 0.5em !important;
+  padding-left: 1.25em !important;
 }
 
-.markdown-content .markdown-p:last-child {
-  margin-bottom: 0;
+/* List items: very tight - use !important */
+.markdown-content li {
+  margin: 0.15em 0 !important;
 }
 
-/* Handle loose lists (p inside li) - no extra margins */
+/* Loose lists: p inside li gets NO margin */
+.markdown-content li > p,
 .markdown-content li > .markdown-p {
-  margin: 0;
+  margin: 0 !important;
 }
 
-.markdown-content li > .markdown-p:first-child {
-  margin-top: 0;
+/* First/last child: no extra margin */
+.markdown-content > :first-child {
+  margin-top: 0 !important;
 }
 
-.markdown-content li > .markdown-p:last-child {
-  margin-bottom: 0;
-}
-
-/* Adjacent paragraphs after lists */
-.markdown-content .markdown-list + .markdown-p,
-.markdown-content .markdown-p + .markdown-list {
-  margin-top: 0.5em;
+.markdown-content > :last-child {
+  margin-bottom: 0 !important;
 }
 
 .markdown-content .markdown-link {
@@ -1355,32 +1357,13 @@ button:hover,
   opacity: 0.8;
 }
 
-/* Tighter list spacing */
+/* List styling */
 .markdown-content .markdown-list {
-  margin: 0.5em 0;
-  padding-left: 1.25rem;
   list-style: disc;
-}
-
-.markdown-content .markdown-list:first-child {
-  margin-top: 0;
-}
-
-.markdown-content .markdown-list:last-child {
-  margin-bottom: 0;
 }
 
 .markdown-content .markdown-list-ordered {
   list-style: decimal;
-}
-
-/* Tight list items - 0.25em gap */
-.markdown-content .markdown-list li {
-  margin-bottom: 0.25em;
-}
-
-.markdown-content .markdown-list li:last-child {
-  margin-bottom: 0;
 }
 
 .markdown-content .markdown-code-inline {
@@ -2565,7 +2548,13 @@ html, body {
 }
 
 .modern-input-container:focus-within {
-  border-color: var(--gold);
+  border-color: var(--gray-400);
+}
+
+@media (prefers-color-scheme: dark) {
+  .modern-input-container:focus-within {
+    border-color: var(--gray-500);
+  }
 }
 
 .modern-input-container textarea {
@@ -2650,10 +2639,6 @@ html, body {
   text-align: center;
 }
 
-/* Fix: Desktop chat bubble should span full width */
-.message.assistant .message-bubble {
-  max-width: 100%;
-}
 
 /* Fix: Ensure chips appear above input on mobile and desktop */
 .chat-input-area .chip-section,
