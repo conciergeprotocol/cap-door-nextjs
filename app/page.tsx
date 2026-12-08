@@ -206,28 +206,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Stats */}
-      <section className="py-16 border-t bg-gray-50 dark:bg-gray-800/50">
-        <div className="container">
-          <div className="grid grid-3 gap-8 text-center">
-            <div>
-              <div className="text-3xl font-bold text-gold">78%</div>
-              <div className="text-muted text-sm mt-1">lower cost than fetching the site</div>
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-gold">85%</div>
-              <div className="text-muted text-sm mt-1">lower cost than browsing it</div>
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-gold">74%</div>
-              <div className="text-muted text-sm mt-1">fewer steps than browsing</div>
-            </div>
-          </div>
-          <p className="text-center text-xs text-muted mt-6">
-            50 tasks run three times on one synthetic store. Not a guarantee for every site.
-          </p>
-        </div>
-      </section>
     </>
   )
 }

@@ -1,6 +1,5 @@
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
-import Link from 'next/link'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -16,34 +15,7 @@ type Conversation = {
   created_at: Date
 }
 
-function isDashboardAllowed(): boolean {
-  const password = process.env.DASHBOARD_PASSWORD
-  if (!password) {
-    return process.env.NODE_ENV === 'development' || process.env.VERCEL_ENV === 'preview'
-  }
-  return true
-}
-
 export default async function DashboardPage() {
-  const allowed = isDashboardAllowed()
-  
-  if (!allowed && process.env.DASHBOARD_PASSWORD) {
-    return (
-      <div className="py-16">
-        <div className="container max-w-md text-center">
-          <h1 className="text-2xl font-bold mb-4">Dashboard Protected</h1>
-          <p className="text-muted mb-6">
-            Set DASHBOARD_PASSWORD environment variable to enable dashboard access,
-            or access from preview/development environments.
-          </p>
-          <Link href="/" className="btn btn-secondary">
-            Back to Home
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
   try {
     await ensureSeeded()
   } catch (err) {
@@ -90,7 +62,7 @@ export default async function DashboardPage() {
             </p>
           </div>
           <span className="badge">
-            {!process.env.DASHBOARD_PASSWORD ? 'Demo Mode' : 'Protected'}
+            {process.env.DASHBOARD_PASSWORD ? 'Protected' : 'Local'}
           </span>
         </div>
 
@@ -171,10 +143,7 @@ export default async function DashboardPage() {
         {/* Info */}
         <div className="mt-8 text-sm text-muted">
           <p>
-            This dashboard shows conversations between AI agents and the CAP door.
-            {!process.env.DASHBOARD_PASSWORD && (
-              <> In demo mode, only seeded demo data is shown, never other users' private data.</>
-            )}
+            Recent questions sent to the door. Set DASHBOARD_PASSWORD to require a sign-in.
           </p>
         </div>
       </div>

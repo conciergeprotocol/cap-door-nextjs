@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { site } from '@/business/site'
 import { getDoorOrigin } from '@/lib/cap'
 
 export function Footer() {
@@ -10,7 +11,7 @@ export function Footer() {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <h3>Harbor Goods</h3>
+            <h3>{site.name}</h3>
             <p>
               Quality outdoor gear with a CAP door. AI agents can browse products, 
               check policies, and help customers through the Concierge Agent Protocol.
