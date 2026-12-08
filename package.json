@@ -14,12 +14,12 @@
     "@conciergeprotocol/agent": "^0.3.0",
     "@conciergeprotocol/server": "^0.7.0",
     "@vercel/oidc": "^5.0.2",
-    "ai": "^4.0.0",
+    "ai": "^7.0.154",
     "next": "^15.0.0",
     "pg": "^8.14.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zod": "^3.24.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

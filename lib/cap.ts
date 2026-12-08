@@ -5,7 +5,7 @@
  */
 
 import { createOpenAI } from '@ai-sdk/openai'
-import { generateText } from 'ai'
+import { generateText, type LanguageModel } from 'ai'
 import { getVercelOidcToken } from '@vercel/oidc'
 import { createAnswer } from '@conciergeprotocol/agent'
 import { createCapHandler } from '@conciergeprotocol/server'
@@ -52,15 +52,13 @@ function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex')
 }
 
-type ModelType = Parameters<typeof generateText>[0]['model']
-
-async function getModelForRequest(): Promise<ModelType | null> {
+async function getModelForRequest(): Promise<LanguageModel | null> {
   if (process.env.AI_GATEWAY_API_KEY) {
     const gateway = createOpenAI({
       apiKey: process.env.AI_GATEWAY_API_KEY,
       baseURL: 'https://ai-gateway.vercel.sh/v1',
     })
-    return gateway(MODEL_NAME) as unknown as ModelType
+    return gateway(MODEL_NAME)
   }
   
   let token: string | undefined
@@ -82,7 +80,7 @@ async function getModelForRequest(): Promise<ModelType | null> {
       apiKey: token,
       baseURL: 'https://ai-gateway.vercel.sh/v1',
     })
-    return gateway(MODEL_NAME) as unknown as ModelType
+    return gateway(MODEL_NAME)
   }
   
   console.warn('[Harbor Goods] No AI Gateway authentication. Set AI_GATEWAY_API_KEY for local dev.')
