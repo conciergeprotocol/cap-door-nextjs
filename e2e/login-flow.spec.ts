@@ -165,21 +165,74 @@ test.describe('CAP Sign-in Flow', () => {
     const confirmText = await confirmCard.textContent();
     expect(confirmText?.toLowerCase()).toContain('confirmation');
     
-    // Click Approve - this opens a popup to the confirmation page
-    const confirmPopupPromise = page.waitForEvent('popup', { timeout: 5000 }).catch(() => null);
+    // Click Approve - this opens the OAuth confirmation page in a popup
+    const confirmPopupPromise = page.waitForEvent('popup', { timeout: 10000 });
     await page.locator('.confirm-card .btn-gold').click();
-    
-    // Wait a bit for the approval flow
-    await page.waitForTimeout(3000);
-    
-    // Close any popup that opened
     const confirmPopup = await confirmPopupPromise;
-    if (confirmPopup) {
-      await confirmPopup.close();
+    
+    // Wait for the confirmation page to load
+    await confirmPopup.waitForLoadState('domcontentloaded');
+    await confirmPopup.waitForTimeout(1000);
+    
+    // Take screenshot of confirmation page
+    await confirmPopup.screenshot({ path: `${ARTIFACTS_DIR}/confirm-page.png` });
+    
+    // The confirmation page may require login first (shows "Log in and approve")
+    // Check if there's a username field
+    const usernameField = confirmPopup.locator('input[name="username"]');
+    if (await usernameField.isVisible({ timeout: 2000 }).catch(() => false)) {
+      // Need to log in first
+      await confirmPopup.fill('input[name="username"]', 'alex');
+      await confirmPopup.fill('input[name="password"]', 'alex');
     }
     
-    // Take screenshot of final state (shows waiting/done state)
+    // Click the approve button
+    const approveBtn = confirmPopup.locator('button[value="approve"]');
+    if (await approveBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await approveBtn.click();
+      // The popup will close after approval - wait a bit for it
+      try {
+        await confirmPopup.waitForEvent('close', { timeout: 5000 });
+      } catch {
+        // Try to close manually if still open
+        try {
+          await confirmPopup.close();
+        } catch {
+          // Already closed
+        }
+      }
+    } else {
+      // No approve button found - try to close
+      try {
+        await confirmPopup.close();
+      } catch {
+        // Already closed
+      }
+    }
+    
+    // Wait for the done state - either confirm-card.done appears or error message
+    await page.waitForTimeout(5000);
+    
+    // Take screenshot of final state
     await takeScreenshots(page, 'confirmation-done');
+    
+    // Check for success - either confirmDone card or success message
+    const doneCard = page.locator('.confirm-card.done');
+    const errorText = await page.locator('.message.assistant').last().textContent();
+    
+    // Assert no error messages - fail if we see "failed" in the response
+    if (errorText?.toLowerCase().includes('failed') || errorText?.toLowerCase().includes('error')) {
+      // Take a screenshot of the error state for debugging
+      await takeScreenshots(page, 'confirmation-error');
+      expect(errorText).not.toContain('failed');
+      expect(errorText).not.toContain('Unexpected token');
+    }
+    
+    // Should have either a done card or a success message
+    const hasDoneCard = await doneCard.isVisible().catch(() => false);
+    const hasSuccessMessage = errorText?.toLowerCase().includes('order') && 
+                              errorText?.toLowerCase().includes('placed');
+    expect(hasDoneCard || hasSuccessMessage).toBe(true);
   });
 
   test('d. Jordan cannot see alex orders', async ({ page, context }) => {

@@ -93,13 +93,14 @@ export default function OGImage() {
         </div>
 
         {/* Official CAP Badge - using divs since satori doesn't support svg text */}
+        {/* Scaled to ~400px wide (roughly 2.5x original 156px) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            borderRadius: '4px',
+            borderRadius: '10px',
             overflow: 'hidden',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
+            border: '2px solid rgba(255, 255, 255, 0.2)',
           }}
         >
           <div
@@ -107,10 +108,10 @@ export default function OGImage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '44px',
-              height: '22px',
+              width: '110px',
+              height: '55px',
               background: '#1c1c1e',
-              fontSize: '11px',
+              fontSize: '28px',
               fontWeight: 700,
               color: '#dfa75c',
             }}
@@ -122,13 +123,13 @@ export default function OGImage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '112px',
-              height: '22px',
+              width: '290px',
+              height: '55px',
               background: '#0b0b0c',
-              fontSize: '11px',
+              fontSize: '28px',
               fontWeight: 700,
               color: '#d1d5db',
-              borderLeft: '1px solid rgba(255, 255, 255, 0.2)',
+              borderLeft: '2px solid rgba(255, 255, 255, 0.2)',
             }}
           >
             Agents welcome

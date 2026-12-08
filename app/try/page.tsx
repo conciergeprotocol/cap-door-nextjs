@@ -306,16 +306,16 @@ export default function TryPage() {
 
   // Handle confirmation (for place_order etc.)
   // Opens confirmation page and polls for status
-  const confirmAction = useCallback(async (messageIndex: number) => {
+  const confirmAction = useCallback(async (messageIndex: number, action: 'approve' | 'deny' = 'approve') => {
     const msg = messages[messageIndex]
     if (!msg.confirm || !auth) return
     
     const confirmId = msg.confirm.id
     
-    // Open confirmation page in popup
-    const confirmUrl = `/cap/v1/confirmations/${confirmId}`
+    // Open the OAuth confirmation page in a popup (not the API endpoint)
+    const confirmPageUrl = `/oauth/confirm?id=${encodeURIComponent(confirmId)}`
     const popup = window.open(
-      confirmUrl,
+      confirmPageUrl,
       'cap_confirm',
       'width=500,height=600,scrollbars=yes'
     )
@@ -326,24 +326,35 @@ export default function TryPage() {
     const pollInterval = 2000 // 2 seconds
     
     try {
-      // Poll for confirmation status
+      // Poll the API endpoint for confirmation status
       while (Date.now() - startTime < timeout) {
         await new Promise(r => setTimeout(r, pollInterval))
         
-        const statusRes = await fetch(`/cap/v1/confirmations/${confirmId}`, {
+        const statusRes = await fetch(`/cap/v1/confirmations/${encodeURIComponent(confirmId)}`, {
           headers: {
+            'Accept': 'application/json',
             'CAP-Version': '1.0',
             'CAP-From': `agent:${AGENT_ID}`,
             'Authorization': `Bearer ${auth.token}`,
           },
         })
         
+        if (!statusRes.ok) {
+          const text = await statusRes.text()
+          throw new Error(`Server returned ${statusRes.status}: ${text.slice(0, 100)}`)
+        }
+        
+        const contentType = statusRes.headers.get('content-type') || ''
+        if (!contentType.includes('application/json')) {
+          throw new Error('Server returned non-JSON response')
+        }
+        
         const statusData = await statusRes.json()
         
         if (statusData.status === 'done') {
           popup?.close()
           
-          // Update the message to show confirmed state
+          // Update the message to show confirmed state with order number
           setMessages(prev => {
             const updated = [...prev]
             updated[messageIndex] = {
@@ -354,17 +365,21 @@ export default function TryPage() {
             return updated
           })
           
-          // Add result message
+          // Add result message with order number
+          const orderMatch = statusData.result?.message?.match(/Order\s+(ORD-\w+)/i)
+          const orderNumber = orderMatch ? orderMatch[1] : null
           const resultMsg: Message = {
             role: 'assistant',
-            content: statusData.result?.message || 'Action completed successfully!',
+            content: orderNumber 
+              ? `Order ${orderNumber} placed successfully!`
+              : (statusData.result?.message || 'Action completed successfully!'),
             time: Date.now() - startTime,
           }
           setMessages(prev => [...prev, resultMsg])
           return
         }
         
-        if (statusData.status === 'denied') {
+        if (statusData.status === 'denied' || statusData.status === 'failed') {
           popup?.close()
           
           setMessages(prev => {
@@ -378,10 +393,31 @@ export default function TryPage() {
           
           const deniedMsg: Message = {
             role: 'assistant',
-            content: 'Action was denied.',
+            content: statusData.status === 'denied' ? 'Action was denied.' : 'Action failed.',
             time: Date.now() - startTime,
           }
           setMessages(prev => [...prev, deniedMsg])
+          return
+        }
+        
+        if (statusData.status === 'expired') {
+          popup?.close()
+          
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[messageIndex] = {
+              ...updated[messageIndex],
+              confirm: undefined,
+            }
+            return updated
+          })
+          
+          const expiredMsg: Message = {
+            role: 'assistant',
+            content: 'Confirmation expired. Please try again.',
+            time: Date.now() - startTime,
+          }
+          setMessages(prev => [...prev, expiredMsg])
           return
         }
         
@@ -518,17 +554,34 @@ export default function TryPage() {
       // Check if this is a confirmation response (CAP server returns `confirmation`, mock mode returns `confirm`)
       let confirm: Message['confirm'] = undefined
       const confirmData = data.confirmation || data.confirm
+      
+      // Try to extract confirmation ID from the reply URL if not in confirmData
+      let confirmId = confirmData?.id
+      if (!confirmId && data.reply) {
+        const urlMatch = data.reply.match(/\/oauth\/confirm\?id=([^\s&]+)/)
+        if (urlMatch) {
+          confirmId = urlMatch[1]
+        }
+      }
+      
       if (confirmData && confirmData.authorization_details) {
         confirm = {
           authorization_details: confirmData.authorization_details,
-          id: confirmData.id || data.id,
+          id: confirmId || data.id,
           summary: confirmData.summary,
         }
       }
       
+      // Strip confirmation URL from reply if there's a confirmation card
+      let replyContent = data.reply || data.error?.message || 'No response'
+      if (confirm) {
+        // Remove the confirm URL from the reply text since the card covers it
+        replyContent = replyContent.replace(/\s*https?:\/\/[^\s]+\/oauth\/confirm\?id=[^\s]*/gi, '').trim()
+      }
+      
       const assistantMessage: Message = {
         role: 'assistant',
-        content: data.reply || data.error?.message || 'No response',
+        content: replyContent,
         items: data.items as CapCard[] | undefined,
         raw: data,
         time: Date.now() - startTime,

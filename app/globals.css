@@ -1477,10 +1477,10 @@ button:hover,
   margin-bottom: 0;
 }
 
-/* Adjacent paragraphs after lists */
+/* Adjacent paragraphs and lists - tighter spacing */
 .markdown-content .markdown-list + .markdown-p,
 .markdown-content .markdown-p + .markdown-list {
-  margin-top: 0.5em;
+  margin-top: 0.25em;
 }
 
 .markdown-content .markdown-link {
@@ -1495,7 +1495,7 @@ button:hover,
 
 /* Tighter list spacing */
 .markdown-content .markdown-list {
-  margin: 0.5em 0;
+  margin: 0.25em 0;
   padding-left: 1.25rem;
   list-style: disc;
 }

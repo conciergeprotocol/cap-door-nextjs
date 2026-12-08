@@ -131,6 +131,50 @@ export default function TryOGImage() {
             <div style={{ display: 'flex', fontSize: '14px', color: 'rgba(255,255,255,0.6)' }}>Cart & Orders</div>
           </div>
         </div>
+
+        {/* Official CAP Badge - scaled to ~400px wide */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            borderRadius: '10px',
+            overflow: 'hidden',
+            border: '2px solid rgba(255, 255, 255, 0.2)',
+            marginTop: '32px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '110px',
+              height: '55px',
+              background: '#1c1c1e',
+              fontSize: '28px',
+              fontWeight: 700,
+              color: '#dfa75c',
+            }}
+          >
+            CAP
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '290px',
+              height: '55px',
+              background: '#0b0b0c',
+              fontSize: '28px',
+              fontWeight: 700,
+              color: '#d1d5db',
+              borderLeft: '2px solid rgba(255, 255, 255, 0.2)',
+            }}
+          >
+            Agents welcome
+          </div>
+        </div>
       </div>
     ),
     {

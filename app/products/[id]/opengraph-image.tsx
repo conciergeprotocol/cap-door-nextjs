@@ -206,39 +206,47 @@ export default async function ProductOGImage({
               : dbProduct.description}
           </div>
 
-          {/* Harbor Goods Badge */}
+          {/* Official CAP Badge - scaled to ~400px wide */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              borderRadius: '10px',
+              overflow: 'hidden',
+              border: '2px solid rgba(255, 255, 255, 0.2)',
               marginTop: '40px',
             }}
           >
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 32 32"
-              fill="none"
-            >
-              <circle
-                cx="16"
-                cy="16"
-                r="13"
-                stroke="white"
-                strokeWidth="2"
-                fill="none"
-              />
-              <circle cx="16" cy="16" r="4" fill="#DFA75C" />
-            </svg>
             <div
               style={{
                 display: 'flex',
-                fontSize: '18px',
-                color: 'rgba(255, 255, 255, 0.6)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '110px',
+                height: '55px',
+                background: '#1c1c1e',
+                fontSize: '28px',
+                fontWeight: 700,
+                color: '#dfa75c',
               }}
             >
-              Harbor Goods
+              CAP
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '290px',
+                height: '55px',
+                background: '#0b0b0c',
+                fontSize: '28px',
+                fontWeight: 700,
+                color: '#d1d5db',
+                borderLeft: '2px solid rgba(255, 255, 255, 0.2)',
+              }}
+            >
+              Agents welcome
             </div>
           </div>
         </div>

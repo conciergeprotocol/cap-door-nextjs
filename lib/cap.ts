@@ -384,6 +384,7 @@ SITE: ${baseUrl}`
         }
         
         // Handle add to cart + checkout - return a confirmation
+        // The CAP server's hold() function will create the real confirmation
         if ((lowerMsg.includes('add') && lowerMsg.includes('cart')) || 
             lowerMsg.includes('checkout') || lowerMsg.includes('check out')) {
           // Extract product name
@@ -392,13 +393,10 @@ SITE: ${baseUrl}`
           const sizeMatch = lowerMsg.match(/size\s*(\d+|xs|s|m|l|xl)/i)
           const size = sizeMatch ? sizeMatch[1].toUpperCase() : '10'
           
-          // Generate a confirmation ID
-          const confirmId = `conf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-          
+          // Return confirm object - the CAP server will generate the real confirmation ID
           return {
             reply: `I'll add the ${productName} (size ${size}) to your cart and proceed to checkout.`,
             confirm: {
-              id: confirmId,
               summary: `Purchase ${productName} (size ${size}) from Harbor Goods for $159.00.`,
               authorization_details: [{
                 type: 'purchase',
@@ -569,8 +567,16 @@ SITE: ${baseUrl}`
     },
     write: true,
     act: async ({ account, authorization_details }) => {
-      const details = authorization_details as { type?: string }
+      // authorization_details can be an array or a single object
+      const detailsArray = Array.isArray(authorization_details) ? authorization_details : [authorization_details]
+      const details = detailsArray[0] as { type?: string; total?: string; merchant?: string }
       if (details?.type === 'purchase') {
+        // In mock mode, return a mock successful order
+        if (MOCK_MODE) {
+          const orderId = `ORD-${Date.now().toString(36).toUpperCase()}`
+          const total = details.total || '$159.00'
+          return { message: `Order ${orderId} placed successfully. Total: $${total}` }
+        }
         const result = await executeOrder(account)
         if ('error' in result) {
           return { error: { message: result.error } }
