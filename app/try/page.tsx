@@ -84,9 +84,8 @@ export default function TryPage() {
           'Content-Type': 'application/json',
           'CAP-Version': '1.0',
           'CAP-From': 'agent:try-page-demo',
-          'Accept': 'items',
         },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, accept: ['items'] }),
       })
 
       let data = await res.json()
@@ -94,11 +93,10 @@ export default function TryPage() {
       if (data.status === 'working' && data.id) {
         while (data.status === 'working') {
           await new Promise(r => setTimeout(r, 1000))
-          const pollRes = await fetch(`/cap/v1/messages/${data.id}`, {
+          const pollRes = await fetch(`/cap/v1/messages/${data.id}?accept=items`, {
             headers: {
               'CAP-Version': '1.0',
               'CAP-From': 'agent:try-page-demo',
-              'Accept': 'items',
             },
           })
           data = await pollRes.json()

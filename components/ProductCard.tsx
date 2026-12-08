@@ -5,9 +5,9 @@ import Link from 'next/link'
 
 export type CapProductCard = {
   type: 'product'
-  name: string
-  price: string
+  title: string
   url: string
+  price?: string
   image?: string
   stock?: string
   size?: string
@@ -34,7 +34,7 @@ export function ProductCard({ card }: ProductCardProps) {
         {card.image ? (
           <Image
             src={card.image}
-            alt={card.name}
+            alt={card.title}
             fill
             sizes="80px"
             style={{ objectFit: 'cover' }}
@@ -50,10 +50,10 @@ export function ProductCard({ card }: ProductCardProps) {
         )}
       </div>
       <div className="cap-product-info">
-        <div className="cap-product-name">{card.name}</div>
+        <div className="cap-product-name">{card.title}</div>
         {card.size && <div className="cap-product-size">Size: {card.size}</div>}
         <div className="cap-product-meta">
-          <span className="cap-product-price">{card.price}</span>
+          {card.price && <span className="cap-product-price">{card.price}</span>}
           {card.stock && (
             <span className={`cap-product-stock ${isInStock ? 'in-stock' : 'out-of-stock'}`}>
               {card.stock}
