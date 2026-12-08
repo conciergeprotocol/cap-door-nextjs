@@ -2,10 +2,14 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { Markdown } from '@/components/Markdown'
+import { CardList, type CapCard } from '@/components/ProductCard'
 
 type Message = {
   role: 'user' | 'assistant'
   content: string
+  items?: CapCard[]
   raw?: unknown
   time?: number
 }
@@ -32,12 +36,13 @@ type CompareResult = {
 }
 
 const demoQuestions = [
-  { label: 'Search products', message: 'Trail shoe in size 10, in stock, under $150' },
+  { label: 'Search products', message: 'Show me trail running shoes under $150' },
   { label: 'Shipping policy', message: 'What is your shipping policy?' },
   { label: 'Returns', message: 'How do I return an item?' },
 ]
 
 export default function TryPage() {
+  const searchParams = useSearchParams()
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
@@ -54,6 +59,13 @@ export default function TryPage() {
       .then(setAgentTxt)
       .catch(console.error)
   }, [])
+
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q) {
+      setInput(q)
+    }
+  }, [searchParams])
 
   const sendMessage = async (message: string) => {
     if (!message.trim() || loading) return
@@ -72,6 +84,7 @@ export default function TryPage() {
           'Content-Type': 'application/json',
           'CAP-Version': '1.0',
           'CAP-From': 'agent:try-page-demo',
+          'Accept': 'items',
         },
         body: JSON.stringify({ message }),
       })
@@ -85,6 +98,7 @@ export default function TryPage() {
             headers: {
               'CAP-Version': '1.0',
               'CAP-From': 'agent:try-page-demo',
+              'Accept': 'items',
             },
           })
           data = await pollRes.json()
@@ -94,6 +108,7 @@ export default function TryPage() {
       const assistantMessage: Message = {
         role: 'assistant',
         content: data.reply || data.error?.message || 'No response',
+        items: data.items as CapCard[] | undefined,
         raw: data,
         time: Date.now() - startTime,
       }
@@ -201,7 +216,16 @@ export default function TryPage() {
                       {messages.map((msg, i) => (
                         <div key={i} className={`message ${msg.role}`}>
                           <div className="message-bubble">
-                            <div className="message-content">{msg.content}</div>
+                            {msg.role === 'assistant' ? (
+                              <>
+                                <Markdown content={msg.content} className="message-content" />
+                                {msg.items && msg.items.length > 0 && (
+                                  <CardList cards={msg.items} />
+                                )}
+                              </>
+                            ) : (
+                              <div className="message-content">{msg.content}</div>
+                            )}
                             {msg.time && (
                               <div className="message-time">{(msg.time / 1000).toFixed(1)}s</div>
                             )}
@@ -399,7 +423,9 @@ export default function TryPage() {
 
                         <div className="compare-detail">
                           <h4>Response:</h4>
-                          <div className="response-block">{compareResult.cap.reply}</div>
+                          <div className="response-block">
+                            <Markdown content={compareResult.cap.reply} />
+                          </div>
                         </div>
                       </>
                     )}
@@ -446,7 +472,9 @@ export default function TryPage() {
 
                         <div className="compare-detail">
                           <h4>Response:</h4>
-                          <div className="response-block">{compareResult.fetch.reply}</div>
+                          <div className="response-block">
+                            <Markdown content={compareResult.fetch.reply} />
+                          </div>
                         </div>
                       </>
                     )}

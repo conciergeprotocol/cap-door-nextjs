@@ -121,6 +121,7 @@ export function createTools(ctx: ToolContext) {
         }
 
         const products = result.rows.map(r => ({
+          type: 'product' as const,
           name: r.name,
           size: r.size,
           price: `$${Number(r.price).toFixed(2)}`,
@@ -128,7 +129,7 @@ export function createTools(ctx: ToolContext) {
           url: `${baseUrl}/products/${r.id}?size=${encodeURIComponent(r.size)}`,
         }))
 
-        return JSON.stringify(products, null, 2)
+        return JSON.stringify({ items: products }, null, 2)
       },
     }),
 
@@ -157,13 +158,16 @@ export function createTools(ctx: ToolContext) {
           stock: v.stock > 0 ? `${v.stock} in stock` : 'out of stock',
         }))
 
-        return JSON.stringify({
+        const item = {
+          type: 'product' as const,
           name: product.name,
           description: product.description,
           category: product.category,
           url: `${baseUrl}/products/${product.id}`,
           variants,
-        }, null, 2)
+        }
+
+        return JSON.stringify({ items: [item] }, null, 2)
       },
     }),
 
