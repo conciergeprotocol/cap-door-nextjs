@@ -32,8 +32,11 @@ Edit `business/` and leave `lib/cap.ts` alone.
 | `business/policies.ts` | Shipping, returns, FAQ, and the demo customers |
 | `business/intent.ts` | Which questions require a login or a write grant |
 | `business/tools.ts` | How the concierge reads and changes the business |
+| `components/Footer.tsx` | The public note and the link to this repo |
 
 Demo accounts are `alex` / `alex` and `jordan` / `jordan`. Passwords are stored with scrypt.
+
+The footer says this is a sample Concierge Agent Protocol door and links to the GitHub repo. Change that sentence and the URL when the store is no longer Harbor Goods.
 
 ## Replace the backend
 

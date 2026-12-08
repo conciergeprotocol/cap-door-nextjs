@@ -13,8 +13,9 @@ export function Footer() {
           <div className="footer-brand">
             <h3>{site.name}</h3>
             <p>
-              Quality outdoor gear with a CAP door. AI agents can browse products, 
-              check policies, and help customers through the Concierge Agent Protocol.
+              A sample store with a Concierge Agent Protocol door. Agents can browse
+              products, check policies, and place orders. The source is on{' '}
+              <a href="https://github.com/conciergeprotocol/cap-door-nextjs">GitHub</a>.
             </p>
           </div>
 
