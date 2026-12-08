@@ -17,6 +17,15 @@ export async function ensureSeeded(): Promise<{ seeded: boolean; message: string
   try {
     await initSchema()
 
+    // Always update pages content to ensure policy changes are reflected
+    for (const page of pages) {
+      await query(`
+        INSERT INTO pages (id, title, slug, content, page_type)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (slug) DO UPDATE SET content = EXCLUDED.content, title = EXCLUDED.title
+      `, [page.id, page.title, page.slug, page.content, page.pageType])
+    }
+
     if (await isSeeded()) {
       return { seeded: false, message: 'Database already seeded' }
     }
@@ -48,7 +57,7 @@ export async function ensureSeeded(): Promise<{ seeded: boolean; message: string
       await query(`
         INSERT INTO pages (id, title, slug, content, page_type)
         VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (slug) DO NOTHING
+        ON CONFLICT (slug) DO UPDATE SET content = EXCLUDED.content, title = EXCLUDED.title
       `, [page.id, page.title, page.slug, page.content, page.pageType])
     }
 

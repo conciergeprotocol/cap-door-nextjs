@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
-import Link from 'next/link'
+import { Header } from '@/components/Header'
+import { Footer } from '@/components/Footer'
 import './globals.css'
 
 export const viewport: Viewport = {
@@ -65,83 +66,9 @@ export default async function RootLayout({
         <link rel="agent" href={agentTxtUrl} />
       </head>
       <body>
-        <nav className="border-b py-4">
-          <div className="container flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
-                <circle cx="12" cy="12" r="3" fill="#DFA75C"/>
-              </svg>
-              <span className="font-semibold">Harbor Goods</span>
-            </Link>
-            <div className="flex items-center gap-6 text-sm">
-              <Link href="/products" className="text-muted hover:text-foreground">
-                Products
-              </Link>
-              <Link href="/policies/faq" className="text-muted hover:text-foreground">
-                FAQ
-              </Link>
-              <Link href="/try" className="btn btn-secondary">
-                Try CAP
-              </Link>
-            </div>
-          </div>
-        </nav>
-        
+        <Header />
         <main>{children}</main>
-        
-        <footer className="border-t py-8 mt-16">
-          <div className="container">
-            <div className="grid grid-4 gap-8 mb-8">
-              <div>
-                <h4 className="font-semibold mb-4">Harbor Goods</h4>
-                <p className="text-sm text-muted">
-                  Quality outdoor gear with a CAP door.
-                </p>
-              </div>
-              <div>
-                <h4 className="font-semibold mb-4">Shop</h4>
-                <ul className="text-sm text-muted flex flex-col gap-2">
-                  <li><Link href="/products?category=footwear">Footwear</Link></li>
-                  <li><Link href="/products?category=apparel">Apparel</Link></li>
-                  <li><Link href="/products?category=gear">Gear</Link></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-semibold mb-4">Support</h4>
-                <ul className="text-sm text-muted flex flex-col gap-2">
-                  <li><Link href="/policies/shipping">Shipping</Link></li>
-                  <li><Link href="/policies/returns">Returns</Link></li>
-                  <li><Link href="/policies/warranty">Warranty</Link></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-semibold mb-4">CAP Door</h4>
-                <ul className="text-sm text-muted flex flex-col gap-2">
-                  <li><Link href="/agent.txt">agent.txt</Link></li>
-                  <li><Link href="/try">Try It</Link></li>
-                  <li><a href="https://conciergeprotocol.org" target="_blank" rel="noopener">About CAP</a></li>
-                </ul>
-              </div>
-            </div>
-            <div className="border-t pt-8 flex items-center justify-between text-sm text-muted">
-              <p>© {new Date().getFullYear()} Harbor Goods. Demo store for CAP.</p>
-              <a 
-                href="https://conciergeprotocol.org" 
-                target="_blank" 
-                rel="noopener"
-                className="flex items-center gap-2"
-              >
-                <img 
-                  src="https://conciergeprotocol.org/badge.svg" 
-                  alt="Agents welcome" 
-                  width="100"
-                  height="24"
-                />
-              </a>
-            </div>
-          </div>
-        </footer>
+        <Footer />
       </body>
     </html>
   )

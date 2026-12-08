@@ -35,10 +35,10 @@ Orders placed before 2pm PT on business days ship same day. Orders placed after 
 We ship to Canada and Mexico. International orders typically arrive within 7-14 business days. Customs fees are the responsibility of the recipient.
 
 ## Tracking
-You'll receive a tracking number via email once your order ships. Track your package at harborgoods.example/track.
+You'll receive a tracking number via email once your order ships. If you have an account, sign in through the CAP agent to check your order status.
 
 ## Questions?
-Contact us at support@harborgoods.example or call 1-800-HARBOR-1.
+Ask our concierge agent any shipping questions, or contact support for help.
 `,
   },
   {
@@ -52,13 +52,13 @@ Contact us at support@harborgoods.example or call 1-800-HARBOR-1.
 Not satisfied? Return any unworn item within 60 days for a full refund. No questions asked.
 
 ## How to Return
-1. Log in to your account at harborgoods.example/account
-2. Find your order and click "Start Return"
-3. Print the prepaid shipping label
+1. Sign in through our CAP agent using your account credentials
+2. Ask the concierge to help start a return for your order
+3. We'll send you a prepaid shipping label via email
 4. Drop off at any UPS location
 
 ## Exchanges
-Need a different size? Start an exchange online and we'll ship your new item as soon as we receive your return.
+Need a different size? Ask our concierge to start an exchange and we'll ship your new item as soon as we receive your return.
 
 ## Worn Gear
 Tried it on a trail and it didn't work out? We'll still take it back within 30 days. That's our Trail Tested Promise.
@@ -94,10 +94,10 @@ Harbor Goods stands behind everything we sell. If a product fails due to a manuf
 - Items purchased from unauthorized retailers
 
 ## How to File a Claim
-Email warranty@harborgoods.example with:
+Ask our concierge agent to help start a warranty claim. Have your order details ready:
 - Your order number (if purchased from us)
-- Photos of the defect
-- Brief description of the issue
+- Description of the defect
+- We may ask for photos
 
 We'll respond within 2 business days with next steps.
 `,
@@ -112,13 +112,13 @@ We'll respond within 2 business days with next steps.
 ## Orders & Shipping
 
 **How do I track my order?**
-Once your order ships, you'll receive an email with a tracking link. You can also log in to your account to see order status.
+Once your order ships, you'll receive an email with a tracking link. You can also sign in through the CAP agent to check your order status and history.
 
 **Can I change or cancel my order?**
-Contact us immediately at support@harborgoods.example. We can usually modify orders within 1 hour of placement. Once shipped, you'll need to return the item.
+Ask our concierge agent to help modify your order. We can usually make changes within 1 hour of placement. Once shipped, you'll need to return the item.
 
 **Do you ship internationally?**
-Yes, we ship to Canada and Mexico. Full international shipping details are on our shipping page.
+Yes, we ship to Canada and Mexico. Full international shipping details are on our [shipping page](/policies/shipping).
 
 ## Products & Sizing
 
@@ -129,23 +129,23 @@ Most of our footwear runs true to size. Check the size guide on each product pag
 Items marked "waterproof" are fully waterproof. Items marked "water-resistant" handle light rain but aren't meant for heavy downpours.
 
 **What's your most popular trail running shoe?**
-The Trail Runner Pro is our bestseller. It's lightweight with great grip, perfect for technical terrain.
+The Trail Runner Pro is our bestseller. It's lightweight with great grip, perfect for technical terrain. Ask our concierge to show you the details!
 
 ## Returns & Warranty
 
 **What's your return policy?**
-60 days, no questions asked, on unworn items. We also accept worn gear within 30 days if it didn't work out on the trail.
+60 days, no questions asked, on unworn items. We also accept worn gear within 30 days if it didn't work out on the trail. See our [returns page](/policies/returns) for details.
 
 **How long does the warranty last?**
-Our warranty is lifetime. If a product fails due to a defect, we'll fix or replace it.
+Our warranty is lifetime. If a product fails due to a defect, we'll fix or replace it. See our [warranty page](/policies/warranty) for details.
 
 ## Account & Privacy
 
 **Is my information secure?**
-Yes. We use industry-standard encryption and never sell your data. See our privacy policy for details.
+Yes. We use industry-standard encryption and never sell your data.
 
-**How do I delete my account?**
-Email privacy@harborgoods.example with your request. We'll process it within 7 days.
+**How do I manage my account?**
+Sign in through the CAP agent to view orders, start returns, or manage your cart. For account deletion requests, ask our concierge for assistance.
 `,
   },
   {
@@ -173,9 +173,7 @@ Every product at Harbor Goods is:
 - **Fairly Priced** – No markups on gear that gets you outside
 
 ## Contact Us
-- Email: hello@harborgoods.example
-- Phone: 1-800-HARBOR-1 (Mon-Fri 9am-6pm PT)
-- Address: 123 Waterfront Way, Portland, OR 97201
+Have questions? Ask our [CAP concierge](/try) anytime—it can help with products, orders, returns, and more. Or browse our [policies](/policies/faq) for quick answers.
 `,
   },
 ]

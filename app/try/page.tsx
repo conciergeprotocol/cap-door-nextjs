@@ -1,11 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { Markdown } from '@/components/Markdown'
+import { CardList, type CapCard } from '@/components/ProductCard'
 
 type Message = {
   role: 'user' | 'assistant'
   content: string
+  items?: CapCard[]
   raw?: unknown
   time?: number
 }
@@ -32,27 +36,80 @@ type CompareResult = {
 }
 
 const demoQuestions = [
-  { label: 'Search products', message: 'Trail shoe in size 10, in stock, under $150' },
+  { label: 'Search products', message: 'Show me trail running shoes under $150' },
   { label: 'Shipping policy', message: 'What is your shipping policy?' },
   { label: 'Returns', message: 'How do I return an item?' },
 ]
 
 export default function TryPage() {
+  const searchParams = useSearchParams()
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
   const [agentTxt, setAgentTxt] = useState('')
   const [showRaw, setShowRaw] = useState(false)
+  const lastAssistantRef = useRef<HTMLDivElement>(null)
   const [compareResult, setCompareResult] = useState<CompareResult | null>(null)
   const [compareError, setCompareError] = useState<string | null>(null)
   const [comparing, setComparing] = useState(false)
   const [activeTab, setActiveTab] = useState<'chat' | 'compare'>('chat')
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const compareTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const chatInputRef = useRef<HTMLDivElement>(null)
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const hasAutoSubmitted = useRef(false)
 
   useEffect(() => {
     fetch('/agent.txt')
       .then(res => res.text())
       .then(setAgentTxt)
       .catch(console.error)
+  }, [])
+
+  // Auto-resize textarea
+  const adjustTextareaHeight = useCallback((textarea: HTMLTextAreaElement | null) => {
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`
+  }, [])
+
+  useEffect(() => {
+    adjustTextareaHeight(textareaRef.current)
+  }, [input, adjustTextareaHeight])
+
+  // Scroll to the start of the newest assistant message
+  useEffect(() => {
+    if (messages.length > 0 && messages[messages.length - 1].role === 'assistant') {
+      setTimeout(() => {
+        lastAssistantRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 100)
+    }
+  }, [messages])
+
+  // Auto-submit on ?q= parameter
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q && !hasAutoSubmitted.current && !loading && messages.length === 0) {
+      hasAutoSubmitted.current = true
+      setInput(q)
+      // Use setTimeout to ensure state is set before submitting
+      setTimeout(() => {
+        sendMessage(q)
+        // Scroll to show input and answer area
+        setTimeout(() => {
+          chatInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 200)
+      }, 100)
+    }
+  }, [searchParams, loading, messages.length])
+
+  const stopRequest = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+      abortControllerRef.current = null
+    }
+    setLoading(false)
+    setComparing(false)
   }, [])
 
   const sendMessage = async (message: string) => {
@@ -62,6 +119,9 @@ export default function TryPage() {
     setMessages(prev => [...prev, userMessage])
     setInput('')
     setLoading(true)
+
+    abortControllerRef.current = new AbortController()
+    const signal = abortControllerRef.current.signal
 
     const startTime = Date.now()
 
@@ -73,19 +133,22 @@ export default function TryPage() {
           'CAP-Version': '1.0',
           'CAP-From': 'agent:try-page-demo',
         },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, accept: ['items'] }),
+        signal,
       })
 
       let data = await res.json()
       
       if (data.status === 'working' && data.id) {
         while (data.status === 'working') {
+          if (signal.aborted) throw new Error('Stopped')
           await new Promise(r => setTimeout(r, 1000))
-          const pollRes = await fetch(`/cap/v1/messages/${data.id}`, {
+          const pollRes = await fetch(`/cap/v1/messages/${data.id}?accept=items`, {
             headers: {
               'CAP-Version': '1.0',
               'CAP-From': 'agent:try-page-demo',
             },
+            signal,
           })
           data = await pollRes.json()
         }
@@ -94,18 +157,29 @@ export default function TryPage() {
       const assistantMessage: Message = {
         role: 'assistant',
         content: data.reply || data.error?.message || 'No response',
+        items: data.items as CapCard[] | undefined,
         raw: data,
         time: Date.now() - startTime,
       }
       setMessages(prev => [...prev, assistantMessage])
     } catch (err) {
-      const errorMessage: Message = {
-        role: 'assistant',
-        content: `Error: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      if ((err as Error).name === 'AbortError' || (err as Error).message === 'Stopped') {
+        const stoppedMessage: Message = {
+          role: 'assistant',
+          content: 'Stopped',
+          time: Date.now() - startTime,
+        }
+        setMessages(prev => [...prev, stoppedMessage])
+      } else {
+        const errorMessage: Message = {
+          role: 'assistant',
+          content: `Error: ${err instanceof Error ? err.message : 'Unknown error'}`,
+        }
+        setMessages(prev => [...prev, errorMessage])
       }
-      setMessages(prev => [...prev, errorMessage])
     } finally {
       setLoading(false)
+      abortControllerRef.current = null
     }
   }
 
@@ -117,12 +191,25 @@ export default function TryPage() {
     setCompareError(null)
     setInput('')
     
+    abortControllerRef.current = new AbortController()
+    const signal = abortControllerRef.current.signal
+    
     try {
       const res = await fetch('/api/compare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message }),
+        signal,
       })
+      
+      // Handle non-JSON responses gracefully
+      const contentType = res.headers.get('content-type') || ''
+      if (!contentType.includes('application/json')) {
+        const text = await res.text()
+        throw new Error(text.includes('timeout') || text.includes('FUNCTION_INVOCATION_TIMEOUT') 
+          ? 'Request timed out. The comparison takes a while - try again or use a simpler question.'
+          : `Server error: ${text.slice(0, 100)}`)
+      }
       
       const data = await res.json()
       if (data.error && !data.cap && !data.fetch) {
@@ -131,9 +218,14 @@ export default function TryPage() {
         setCompareResult(data)
       }
     } catch (err) {
-      setCompareError(err instanceof Error ? err.message : 'Comparison failed')
+      if ((err as Error).name === 'AbortError') {
+        setCompareError('Stopped')
+      } else {
+        setCompareError(err instanceof Error ? err.message : 'Comparison failed')
+      }
     } finally {
       setComparing(false)
+      abortControllerRef.current = null
     }
   }
 
@@ -143,6 +235,13 @@ export default function TryPage() {
       runComparison(input)
     } else {
       sendMessage(input)
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSubmit(e)
     }
   }
 
@@ -175,22 +274,6 @@ export default function TryPage() {
               <div className="card chat-card">
                 <h2>Ask the Concierge</h2>
                 
-                <div className="chip-section">
-                  <span className="chip-label">Try these questions:</span>
-                  <div className="chips">
-                    {demoQuestions.map((q, i) => (
-                      <button
-                        key={i}
-                        onClick={() => sendMessage(q.message)}
-                        className="chip"
-                        disabled={loading}
-                      >
-                        {q.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 <div className="chat-messages">
                   {messages.length === 0 ? (
                     <div className="chat-empty">
@@ -198,16 +281,32 @@ export default function TryPage() {
                     </div>
                   ) : (
                     <div className="messages-list">
-                      {messages.map((msg, i) => (
-                        <div key={i} className={`message ${msg.role}`}>
-                          <div className="message-bubble">
-                            <div className="message-content">{msg.content}</div>
-                            {msg.time && (
-                              <div className="message-time">{(msg.time / 1000).toFixed(1)}s</div>
-                            )}
+                      {messages.map((msg, i) => {
+                        const isLastAssistant = msg.role === 'assistant' && i === messages.length - 1
+                        return (
+                          <div 
+                            key={i} 
+                            className={`message ${msg.role}`}
+                            ref={isLastAssistant ? lastAssistantRef : undefined}
+                          >
+                            <div className="message-bubble">
+                              {msg.role === 'assistant' ? (
+                                <>
+                                  <Markdown content={msg.content} className="message-content" />
+                                  {msg.items && msg.items.length > 0 && (
+                                    <CardList cards={msg.items} />
+                                  )}
+                                </>
+                              ) : (
+                                <div className="message-content">{msg.content}</div>
+                              )}
+                              {msg.time && (
+                                <div className="message-time">{(msg.time / 1000).toFixed(1)}s</div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                       {loading && (
                         <div className="message assistant">
                           <div className="message-bubble">
@@ -221,18 +320,58 @@ export default function TryPage() {
                   )}
                 </div>
 
-                <form onSubmit={handleSubmit} className="chat-input-form">
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    placeholder="Ask about products, policies..."
-                    disabled={loading}
-                  />
-                  <button type="submit" className="btn btn-primary" disabled={loading}>
-                    Send
-                  </button>
-                </form>
+                <div className="chat-input-area" ref={chatInputRef}>
+                  <div className="chip-section">
+                    <div className="chips">
+                      {demoQuestions.map((q, i) => (
+                        <button
+                          key={i}
+                          onClick={() => sendMessage(q.message)}
+                          className="chip"
+                          disabled={loading}
+                        >
+                          {q.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleSubmit} className="modern-input-form">
+                    <div className="modern-input-container">
+                      <textarea
+                        ref={textareaRef}
+                        value={input}
+                        onChange={e => {
+                          setInput(e.target.value)
+                          adjustTextareaHeight(e.target)
+                        }}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Ask about products, policies..."
+                        disabled={loading}
+                        rows={1}
+                      />
+                      <button 
+                        type={loading ? 'button' : 'submit'} 
+                        className={`send-btn ${loading ? 'stop' : ''}`}
+                        onClick={loading ? stopRequest : undefined}
+                        aria-label={loading ? 'Stop' : 'Send'}
+                      >
+                        {loading ? (
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <rect x="3" y="3" width="10" height="10" rx="1" />
+                          </svg>
+                        ) : (
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M8 12V4M8 4L4 8M8 4L12 8" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                    <div className="input-helper">
+                      Press Enter to send, Shift+Enter for new line
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
 
@@ -307,34 +446,58 @@ export default function TryPage() {
                 vs by an agent fetching and parsing HTML pages. Both use real AI model calls with actual token usage.
               </p>
               
-              <div className="chip-section">
-                <span className="chip-label">Try these comparisons:</span>
-                <div className="chips">
-                  {demoQuestions.map((q, i) => (
-                    <button
-                      key={i}
-                      onClick={() => runComparison(q.message)}
-                      className="chip"
-                      disabled={comparing}
-                    >
-                      {q.label}
-                    </button>
-                  ))}
+              <div className="compare-input-area">
+                <div className="chip-section">
+                  <div className="chips">
+                    {demoQuestions.map((q, i) => (
+                      <button
+                        key={i}
+                        onClick={() => runComparison(q.message)}
+                        className="chip"
+                        disabled={comparing}
+                      >
+                        {q.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <form onSubmit={handleSubmit} className="compare-input-form">
-                <input
-                  type="text"
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  placeholder="Enter a question to compare..."
-                  disabled={comparing}
-                />
-                <button type="submit" className="btn btn-primary" disabled={comparing}>
-                  {comparing ? 'Running...' : 'Compare'}
-                </button>
-              </form>
+                <form onSubmit={handleSubmit} className="modern-input-form">
+                  <div className="modern-input-container">
+                    <textarea
+                      ref={compareTextareaRef}
+                      value={input}
+                      onChange={e => {
+                        setInput(e.target.value)
+                        adjustTextareaHeight(e.target)
+                      }}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Enter a question to compare..."
+                      disabled={comparing}
+                      rows={1}
+                    />
+                    <button 
+                      type={comparing ? 'button' : 'submit'} 
+                      className={`send-btn ${comparing ? 'stop' : ''}`}
+                      onClick={comparing ? stopRequest : undefined}
+                      aria-label={comparing ? 'Stop' : 'Compare'}
+                    >
+                      {comparing ? (
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                          <rect x="3" y="3" width="10" height="10" rx="1" />
+                        </svg>
+                      ) : (
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M8 12V4M8 4L4 8M8 4L12 8" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  <div className="input-helper">
+                    Press Enter to compare, Shift+Enter for new line
+                  </div>
+                </form>
+              </div>
             </div>
 
             {comparing && (
@@ -346,12 +509,14 @@ export default function TryPage() {
 
             {compareError && (
               <div className="card compare-error">
-                <h3>Comparison Failed</h3>
+                <h3>Comparison {compareError === 'Stopped' ? 'Stopped' : 'Failed'}</h3>
                 <p>{compareError}</p>
-                <p className="error-hint">
-                  The comparison requires AI Gateway authentication. On Vercel, this uses OIDC automatically. 
-                  For local development, set <code>AI_GATEWAY_API_KEY</code>.
-                </p>
+                {compareError !== 'Stopped' && (
+                  <p className="error-hint">
+                    The comparison requires AI Gateway authentication. On Vercel, this uses OIDC automatically. 
+                    For local development, set <code>AI_GATEWAY_API_KEY</code>.
+                  </p>
+                )}
               </div>
             )}
 
@@ -399,7 +564,9 @@ export default function TryPage() {
 
                         <div className="compare-detail">
                           <h4>Response:</h4>
-                          <div className="response-block">{compareResult.cap.reply}</div>
+                          <div className="response-block">
+                            <Markdown content={compareResult.cap.reply} />
+                          </div>
                         </div>
                       </>
                     )}
@@ -446,7 +613,9 @@ export default function TryPage() {
 
                         <div className="compare-detail">
                           <h4>Response:</h4>
-                          <div className="response-block">{compareResult.fetch.reply}</div>
+                          <div className="response-block">
+                            <Markdown content={compareResult.fetch.reply} />
+                          </div>
                         </div>
                       </>
                     )}

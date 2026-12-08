@@ -84,104 +84,95 @@ export default async function ProductsPage({
   }
 
   return (
-    <div className="py-8">
-      <div className="container">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold">Products</h1>
-            <p className="text-muted mt-1">
-              {products.length} items
-              {params.category && ` in ${params.category}`}
-            </p>
-          </div>
+    <div className="container py-8">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold">Products</h1>
+          <p className="text-muted text-sm mt-1">
+            {products.length} items{params.category && ` in ${params.category}`}
+          </p>
         </div>
+      </div>
 
-        {/* Category filters */}
-        <div className="flex gap-2 mb-8 overflow-x-auto pb-2">
+      {/* Category filters */}
+      <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+        <Link
+          href="/products"
+          className={`chip ${!params.category ? 'border-gold' : ''}`}
+        >
+          All
+        </Link>
+        {categories.map(cat => (
           <Link
-            href="/products"
-            className={`btn btn-secondary text-sm ${!params.category ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
+            key={cat.id}
+            href={`/products?category=${cat.id}`}
+            className={`chip ${params.category === cat.id ? 'border-gold' : ''}`}
           >
-            All
+            {cat.name}
           </Link>
-          {categories.map(cat => (
-            <Link
-              key={cat.id}
-              href={`/products?category=${cat.id}`}
-              className={`btn btn-secondary text-sm whitespace-nowrap ${params.category === cat.id ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
-            >
-              {cat.name}
-            </Link>
-          ))}
+        ))}
+      </div>
+
+      {/* Product grid */}
+      {products.length === 0 ? (
+        <div className="text-center py-16 text-muted">
+          <p>No products found.</p>
+          <p className="text-sm mt-2">The database may still be seeding.</p>
         </div>
+      ) : (
+        <div className="products-grid">
+          {products.map(product => {
+            const price = Number(product.min_price || product.base_price)
+            const maxPrice = Number(product.max_price || product.base_price)
+            const stock = Number(product.total_stock || 0)
+            const imageUrl = getProductImage(product.id)
 
-        {/* Product grid */}
-        {products.length === 0 ? (
-          <div className="text-center py-16 text-muted">
-            <p>No products found.</p>
-            <p className="text-sm mt-2">The database may still be seeding.</p>
-          </div>
-        ) : (
-          <div className="grid grid-3 gap-6">
-            {products.map(product => {
-              const price = Number(product.min_price || product.base_price)
-              const maxPrice = Number(product.max_price || product.base_price)
-              const stock = Number(product.total_stock || 0)
-              const imageUrl = getProductImage(product.id)
-
-              return (
-                <Link
-                  key={product.id}
-                  href={`/products/${product.id}`}
-                  className="card card-hover product-card group"
-                >
-                  <div className="product-image-wrapper">
-                    {imageUrl ? (
-                      <Image
-                        src={imageUrl}
-                        alt={product.name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                        style={{ objectFit: 'cover' }}
-                      />
-                    ) : (
-                      <div className="product-image-placeholder">
-                        <span className="text-4xl opacity-50">
-                          {product.category === 'footwear' && '👟'}
-                          {product.category === 'apparel' && '🧥'}
-                          {product.category === 'accessories' && '🧢'}
-                          {product.category === 'gear' && '🎒'}
-                        </span>
-                      </div>
+            return (
+              <Link
+                key={product.id}
+                href={`/products/${product.id}`}
+                className="product-grid-card"
+              >
+                <div className="product-grid-image">
+                  {imageUrl ? (
+                    <Image
+                      src={imageUrl}
+                      alt={product.name}
+                      fill
+                      sizes="(max-width: 600px) 50vw, (max-width: 900px) 33vw, 25vw"
+                      style={{ objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <div className="product-image-placeholder">
+                      <span className="text-4xl opacity-50">
+                        {product.category === 'footwear' && '👟'}
+                        {product.category === 'apparel' && '🧥'}
+                        {product.category === 'accessories' && '🧢'}
+                        {product.category === 'gear' && '🎒'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="product-grid-info">
+                  <h3 className="product-grid-name">{product.name}</h3>
+                  <p className="product-grid-category capitalize">{product.category}</p>
+                  <div className="product-grid-price">
+                    ${price.toFixed(2)}
+                    {maxPrice > price && (
+                      <span className="text-muted font-normal text-sm"> - ${maxPrice.toFixed(2)}</span>
                     )}
                   </div>
-                  <div className="p-4">
-                    <div className="flex justify-between items-start mb-2">
-                      <h3 className="font-semibold group-hover:text-gold transition-colors">
-                        {product.name}
-                      </h3>
-                      {stock > 0 ? (
-                        <span className="badge badge-green text-xs">In Stock</span>
-                      ) : (
-                        <span className="badge badge-red text-xs">Out of Stock</span>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted line-clamp-2 mb-3">
-                      {product.description}
-                    </p>
-                    <div className="font-semibold">
-                      ${price.toFixed(2)}
-                      {maxPrice > price && (
-                        <span className="text-muted font-normal"> - ${maxPrice.toFixed(2)}</span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        )}
-      </div>
+                  {stock > 0 ? (
+                    <span className="product-stock-badge" style={{ marginTop: '0.5rem' }}>In Stock</span>
+                  ) : (
+                    <span className="product-stock-badge out-of-stock" style={{ marginTop: '0.5rem' }}>Out of Stock</span>
+                  )}
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
