@@ -375,3 +375,91 @@ label {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* Border color utilities */
+.border-gold { border-color: var(--gold) !important; }
+
+/* Flex wrap */
+.flex-wrap { flex-wrap: wrap; }
+.flex-1 { flex: 1; }
+
+/* Text alignment */
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+
+/* Space utilities */
+.space-y-2 > * + * { margin-top: 0.5rem; }
+.space-y-3 > * + * { margin-top: 0.75rem; }
+.space-y-4 > * + * { margin-top: 1rem; }
+.space-y-6 > * + * { margin-top: 1.5rem; }
+
+/* Max width */
+.max-w-5xl { max-width: 64rem; }
+
+.mx-auto { margin-left: auto; margin-right: auto; }
+
+/* Additional border and rounded */
+.border { border: 1px solid var(--border); }
+.rounded { border-radius: var(--radius); }
+.rounded-lg { border-radius: 12px; }
+
+/* Overflow */
+.overflow-y-auto { overflow-y: auto; }
+.overflow-x-auto { overflow-x: auto; }
+
+/* Height */
+.h-full { height: 100%; }
+.h-80 { height: 20rem; }
+.max-h-24 { max-height: 6rem; }
+.max-h-48 { max-height: 12rem; }
+
+/* Inline block */
+.inline-block { display: inline-block; }
+
+/* Background */
+.bg-white { background-color: white; }
+.bg-navy { background-color: var(--navy); }
+.bg-gray-100 { background-color: var(--gray-100); }
+.bg-gray-50 { background-color: var(--gray-50); }
+@media (prefers-color-scheme: dark) {
+  .dark\:bg-gray-700 { background-color: var(--gray-700); }
+  .dark\:bg-gray-800 { background-color: var(--gray-800); }
+  .dark\:bg-gray-800\/50 { background-color: rgba(38, 38, 38, 0.5); }
+}
+
+/* Width utilities */
+.max-w-\[85\%\] { max-width: 85%; }
+
+/* Text colors */
+.text-white { color: white; }
+.text-green-600 { color: #16a34a; }
+.text-red-600 { color: #dc2626; }
+
+/* Opacity */
+.opacity-60 { opacity: 0.6; }
+
+/* Animation */
+.animate-bounce {
+  animation: bounce 1s infinite;
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(-25%);
+    animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+  }
+  50% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+
+/* Transition */
+.transition-colors { transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
+
+/* Hover states */
+.hover\:bg-gray-200:hover { background-color: var(--gray-200); }
+@media (prefers-color-scheme: dark) {
+  .dark\:hover\:bg-gray-700:hover { background-color: var(--gray-700); }
+}
+.hover\:text-foreground:hover { color: var(--foreground); }
