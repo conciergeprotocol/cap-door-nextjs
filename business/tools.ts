@@ -64,7 +64,7 @@ export function createTools(ctx: ToolContext) {
   return {
     search_products: tool({
       description: 'Search products by name, category, or description. Filter by price range, size, and stock.',
-      parameters: z.object({
+      inputSchema: z.object({
         query: z.string().optional().describe('Search terms like "trail shoe" or "rain jacket"'),
         category: z.enum(['footwear', 'apparel', 'accessories', 'gear']).optional(),
         maxPrice: z.number().optional().describe('Maximum price in dollars'),
@@ -134,7 +134,7 @@ export function createTools(ctx: ToolContext) {
 
     get_product: tool({
       description: 'Get detailed information about a specific product including all sizes and stock.',
-      parameters: z.object({
+      inputSchema: z.object({
         productId: z.string().describe('Product ID like "trail-runner-pro"'),
       }),
       execute: async ({ productId }) => {
@@ -169,7 +169,7 @@ export function createTools(ctx: ToolContext) {
 
     get_policy: tool({
       description: 'Get store policies: shipping, returns, warranty, FAQ, or about.',
-      parameters: z.object({
+      inputSchema: z.object({
         topic: z.enum(['shipping', 'returns', 'warranty', 'faq', 'about']).describe('Policy topic'),
       }),
       execute: async ({ topic }) => {
@@ -188,7 +188,7 @@ export function createTools(ctx: ToolContext) {
 
     get_my_orders: ctx.account ? tool({
       description: 'Get the signed-in customer\'s order history.',
-      parameters: z.object({}),
+      inputSchema: z.object({}),
       execute: async () => {
         const result = await query<Order & { items: string }>(`
           SELECT o.id, o.status, o.total, o.created_at,
@@ -224,7 +224,7 @@ export function createTools(ctx: ToolContext) {
 
     get_my_cart: ctx.account ? tool({
       description: 'Get the signed-in customer\'s shopping cart.',
-      parameters: z.object({}),
+      inputSchema: z.object({}),
       execute: async () => {
         const result = await query<CartItem>(`
           SELECT ci.id, ci.variant_id, ci.quantity, 
@@ -261,7 +261,7 @@ export function createTools(ctx: ToolContext) {
       write: true,
       tool: tool({
         description: 'Add a product to the signed-in customer\'s cart.',
-        parameters: z.object({
+        inputSchema: z.object({
           productId: z.string().describe('Product ID like "trail-runner-pro"'),
           size: z.string().describe('Size like "10" or "M"'),
           quantity: z.number().default(1).describe('Quantity to add'),
@@ -300,7 +300,7 @@ export function createTools(ctx: ToolContext) {
       write: true,
       tool: tool({
         description: 'Place an order for all items in the cart. This requires confirmation.',
-        parameters: z.object({}),
+        inputSchema: z.object({}),
         execute: async () => {
           const cartResult = await query<CartItem>(`
             SELECT ci.id, ci.variant_id, ci.quantity,

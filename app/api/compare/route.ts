@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createOpenAI } from '@ai-sdk/openai'
-import { generateText, tool } from 'ai'
+import { generateText, tool, isStepCount, type LanguageModel } from 'ai'
 import { getVercelOidcToken } from '@vercel/oidc'
 import { z } from 'zod'
 import { query } from '@/lib/db'
@@ -11,15 +11,13 @@ export const maxDuration = 60
 
 const MODEL_NAME = process.env.CAP_MODEL || 'nvidia/nemotron-3.5-lightning-free'
 
-type ModelType = Parameters<typeof generateText>[0]['model']
-
-async function getModel(): Promise<ModelType | null> {
+async function getModel(): Promise<LanguageModel | null> {
   if (process.env.AI_GATEWAY_API_KEY) {
     const gateway = createOpenAI({
       apiKey: process.env.AI_GATEWAY_API_KEY,
       baseURL: 'https://ai-gateway.vercel.sh/v1',
     })
-    return gateway(MODEL_NAME) as unknown as ModelType
+    return gateway(MODEL_NAME)
   }
   
   let token: string | undefined
@@ -40,7 +38,7 @@ async function getModel(): Promise<ModelType | null> {
       apiKey: token,
       baseURL: 'https://ai-gateway.vercel.sh/v1',
     })
-    return gateway(MODEL_NAME) as unknown as ModelType
+    return gateway(MODEL_NAME)
   }
   
   return null
@@ -100,13 +98,13 @@ export async function POST(request: Request) {
   }
 }
 
-async function runCapPath(message: string, baseUrl: string, model: ModelType) {
+async function runCapPath(message: string, baseUrl: string, model: LanguageModel) {
   const startTime = Date.now()
   const toolCalls: string[] = []
   
   const searchProducts = tool({
     description: 'Search products by name, category, price, size, stock',
-    parameters: z.object({
+    inputSchema: z.object({
       query: z.string().optional(),
       maxPrice: z.number().optional(),
       size: z.string().optional(),
@@ -157,7 +155,7 @@ async function runCapPath(message: string, baseUrl: string, model: ModelType) {
   
   const getPolicy = tool({
     description: 'Get store policies',
-    parameters: z.object({
+    inputSchema: z.object({
       topic: z.enum(['shipping', 'returns', 'warranty', 'faq']),
     }),
     execute: async ({ topic }) => {
@@ -171,10 +169,10 @@ async function runCapPath(message: string, baseUrl: string, model: ModelType) {
   try {
     const result = await generateText({
       model,
-      system: `You are the concierge for Harbor Goods, an outdoor gear store at ${baseUrl}. Answer from the product catalog and policies. Include links.`,
+      instructions: `You are the concierge for Harbor Goods, an outdoor gear store at ${baseUrl}. Answer from the product catalog and policies. Include links.`,
       messages: [{ role: 'user', content: message }],
       tools: { search_products: searchProducts, get_policy: getPolicy },
-      maxSteps: 4,
+      stopWhen: isStepCount(4),
     })
 
     const endTime = Date.now()
@@ -183,9 +181,9 @@ async function runCapPath(message: string, baseUrl: string, model: ModelType) {
       toolCalls,
       steps: toolCalls.length,
       tokens: {
-        input: result.usage?.promptTokens || 0,
-        output: result.usage?.completionTokens || 0,
-        total: (result.usage?.promptTokens || 0) + (result.usage?.completionTokens || 0),
+        input: result.usage?.inputTokens || 0,
+        output: result.usage?.outputTokens || 0,
+        total: (result.usage?.inputTokens || 0) + (result.usage?.outputTokens || 0),
       },
       timeMs: endTime - startTime,
     }
@@ -202,13 +200,13 @@ async function runCapPath(message: string, baseUrl: string, model: ModelType) {
   }
 }
 
-async function runFetchPath(message: string, baseUrl: string, model: ModelType) {
+async function runFetchPath(message: string, baseUrl: string, model: LanguageModel) {
   const startTime = Date.now()
   const toolCalls: string[] = []
   
   const fetchPage = tool({
     description: 'Fetch and read a page from the website',
-    parameters: z.object({
+    inputSchema: z.object({
       url: z.string(),
     }),
     execute: async ({ url }) => {
@@ -237,7 +235,7 @@ async function runFetchPath(message: string, baseUrl: string, model: ModelType) 
   
   const listPages = tool({
     description: 'List available pages on the site',
-    parameters: z.object({}),
+    inputSchema: z.object({}),
     execute: async () => {
       toolCalls.push('list_pages()')
       return `Available pages:
@@ -254,10 +252,10 @@ async function runFetchPath(message: string, baseUrl: string, model: ModelType) 
   try {
     const result = await generateText({
       model,
-      system: `You are helping a user find information on a website at ${baseUrl}. Use the tools to fetch and read pages to answer questions.`,
+      instructions: `You are helping a user find information on a website at ${baseUrl}. Use the tools to fetch and read pages to answer questions.`,
       messages: [{ role: 'user', content: message }],
       tools: { fetch_page: fetchPage, list_pages: listPages },
-      maxSteps: 6,
+      stopWhen: isStepCount(6),
     })
 
     const endTime = Date.now()
@@ -266,9 +264,9 @@ async function runFetchPath(message: string, baseUrl: string, model: ModelType) 
       toolCalls,
       steps: toolCalls.length,
       tokens: {
-        input: result.usage?.promptTokens || 0,
-        output: result.usage?.completionTokens || 0,
-        total: (result.usage?.promptTokens || 0) + (result.usage?.completionTokens || 0),
+        input: result.usage?.inputTokens || 0,
+        output: result.usage?.outputTokens || 0,
+        total: (result.usage?.inputTokens || 0) + (result.usage?.outputTokens || 0),
       },
       timeMs: endTime - startTime,
     }
