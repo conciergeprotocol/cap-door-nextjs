@@ -80,6 +80,7 @@ async function initHandler(): Promise<CapHandler> {
   const baseUrl = getDoorOrigin()
 
   return createCapHandler({
+    waitMs: 240_000,
     agent: {
       name: site.name,
       chat: `${baseUrl}/try`,

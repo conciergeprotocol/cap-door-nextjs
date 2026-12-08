@@ -594,6 +594,7 @@ button:hover,
 .chat-card {
   display: flex;
   flex-direction: column;
+  border: none;
 }
 
 .chat-card h2 {

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { query } from '@/lib/db'
@@ -19,12 +20,23 @@ type Page = {
 type Params = Promise<{ slug: string }>
 
 const policyLinks = [
-  { slug: 'shipping', title: 'Shipping' },
-  { slug: 'returns', title: 'Returns' },
-  { slug: 'warranty', title: 'Warranty' },
-  { slug: 'faq', title: 'FAQ' },
-  { slug: 'about', title: 'About' },
+  { slug: 'shipping', title: 'Shipping', description: 'How Harbor Goods ships an order, and when it arrives.' },
+  { slug: 'returns', title: 'Returns', description: 'How to send an item back to Harbor Goods.' },
+  { slug: 'warranty', title: 'Warranty', description: 'What the Harbor Goods warranty covers.' },
+  { slug: 'faq', title: 'FAQ', description: 'Answers to common questions about Harbor Goods.' },
+  { slug: 'about', title: 'About', description: 'What Harbor Goods is, and how the door works.' },
 ]
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params
+  const page = policyLinks.find((item) => item.slug === slug)
+  if (!page) return { title: 'Not found' }
+  return {
+    title: page.title,
+    description: page.description,
+    alternates: { canonical: `/policies/${slug}` },
+  }
+}
 
 export default async function PolicyPage({
   params,

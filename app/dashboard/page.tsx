@@ -143,7 +143,7 @@ export default async function DashboardPage({
                         ) : conv.pending_confirm ? (
                           <span className="badge badge-gold">Pending</span>
                         ) : (
-                          <span className="badge">Working</span>
+                          <span className="badge">No answer</span>
                         )}
                       </td>
                     </tr>

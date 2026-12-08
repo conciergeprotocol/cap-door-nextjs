@@ -1,8 +1,15 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
 import { products as productData } from '@/business/products'
+
+export const metadata: Metadata = {
+  title: 'Products',
+  description: 'Trail shoes, rain shells, packs, and the rest of the Harbor Goods catalog.',
+  alternates: { canonical: '/products' },
+}
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

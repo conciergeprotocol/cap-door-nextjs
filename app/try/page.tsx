@@ -119,8 +119,12 @@ export default function TryPage() {
         if (lastAssistantRef.current && messagesContainerRef.current) {
           const container = messagesContainerRef.current
           const element = lastAssistantRef.current
-          const elementTop = element.offsetTop - container.offsetTop
-          container.scrollTo({ top: Math.max(0, elementTop - 16), behavior: 'smooth' })
+          if (element.offsetHeight > container.clientHeight) {
+            const elementTop = element.offsetTop - container.offsetTop
+            container.scrollTo({ top: Math.max(0, elementTop - 16), behavior: 'smooth' })
+          } else {
+            container.scrollTop = container.scrollHeight
+          }
         }
       }, 100)
     }
@@ -524,7 +528,8 @@ export default function TryPage() {
       }
       
       if (data.status === 'working' && data.id) {
-        while (data.status === 'working') {
+        const deadline = Date.now() + 90_000
+        while (data.status === 'working' && Date.now() < deadline) {
           if (signal.aborted) throw new Error('Stopped')
           await new Promise(r => setTimeout(r, 1000))
           const pollRes = await fetch(`/cap/v1/messages/${data.id}?accept=items`, {
@@ -539,6 +544,16 @@ export default function TryPage() {
             signal,
           })
           data = await pollRes.json()
+        }
+        if (data.status === 'working') {
+          setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: 'The answer took too long. Ask again.',
+            time: Date.now() - startTime,
+          }])
+          setLoading(false)
+          abortControllerRef.current = null
+          return
         }
       }
       
