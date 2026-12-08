@@ -1,12 +1,40 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
+import { Metadata } from 'next'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
 import { products as productData } from '@/business/products'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+type Params = Promise<{ id: string }>
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { id } = await params
+  try {
+    await ensureSeeded()
+    const result = await query<{ name: string; description: string; category: string }>(`
+      SELECT name, description, category FROM products WHERE id = $1
+    `, [id])
+    if (result.rows.length === 0) {
+      return { title: 'Product Not Found' }
+    }
+    const product = result.rows[0]
+    return {
+      title: product.name,
+      description: product.description,
+      openGraph: {
+        title: `${product.name} · Harbor Goods`,
+        description: product.description,
+        type: 'website',
+      },
+    }
+  } catch {
+    return { title: 'Product' }
+  }
+}
 
 type Product = {
   id: string
@@ -23,8 +51,6 @@ type Variant = {
   stock: number
   sku: string
 }
-
-type Params = Promise<{ id: string }>
 
 function getExampleQuestions(product: Product, variants: Variant[]): string[] {
   const { name, category } = product
@@ -110,8 +136,41 @@ export default async function ProductPage({
   const totalStock = variants.reduce((sum, v) => sum + v.stock, 0)
   const exampleQuestions = getExampleQuestions(product, variants)
 
+  const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL 
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL 
+      ? `https://${process.env.VERCEL_URL}`
+      : 'http://localhost:3000'
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description,
+    image: productInfo?.imageUrl || `${baseUrl}/icon`,
+    brand: {
+      '@type': 'Brand',
+      name: 'Harbor Goods',
+    },
+    offers: variants.map(v => ({
+      '@type': 'Offer',
+      price: Number(v.price).toFixed(2),
+      priceCurrency: 'USD',
+      availability: v.stock > 0 
+        ? 'https://schema.org/InStock' 
+        : 'https://schema.org/OutOfStock',
+      sku: v.sku,
+      itemCondition: 'https://schema.org/NewCondition',
+    })),
+  }
+
   return (
-    <div className="container">
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <div className="container">
       {/* Breadcrumb */}
       <nav className="text-sm text-muted py-4">
         <Link href="/products" className="hover:text-foreground">Products</Link>
@@ -270,5 +329,6 @@ export default async function ProductPage({
         </div>
       </div>
     </div>
+    </>
   )
 }
