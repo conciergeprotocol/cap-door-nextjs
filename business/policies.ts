@@ -178,6 +178,11 @@ Have questions? Ask our [CAP concierge](/try) anytime. It can help with products
   },
 ]
 
+/** Policy copy for the concierge prompt, so a shipping or returns question is one model call. */
+export function policyText(): string {
+  return pages.map((page) => `${page.title}\n${page.content.trim()}`).join('\n\n')
+}
+
 export const demoCustomers = [
   {
     id: 'alex',

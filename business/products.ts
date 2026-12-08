@@ -102,10 +102,11 @@ export const products: Product[] = [
 ]
 
 /** Compact catalog for the concierge prompt. The model uses this to recognize products. Stock still comes from the tools. */
-export function catalogText(): string {
+export function catalogText(baseUrl = ''): string {
   return products.map((product) => {
     const sizes = product.variants.map((variant) => `${variant.size} ($${variant.price.toFixed(2)})`).join(', ')
-    return `- ${product.name} (id: ${product.id}, ${product.category}). ${product.description} Sizes: ${sizes}.`
+    const url = baseUrl ? ` ${baseUrl}/products/${product.id}` : ''
+    return `- ${product.name} (id: ${product.id}, ${product.category}). ${product.description} Sizes: ${sizes}.${url}`
   }).join('\n')
 }
 
