@@ -1449,11 +1449,12 @@ button:hover,
 .markdown-content {
   font-size: 0.875rem;
   line-height: 1.5;
+  white-space: normal;
 }
 
-/* Tighter paragraph spacing */
+/* Paragraph spacing - 6px gap to lists */
 .markdown-content .markdown-p {
-  margin: 0 0 0.5em 0;
+  margin: 0 0 6px 0;
 }
 
 .markdown-content .markdown-p:first-child {
@@ -1469,20 +1470,6 @@ button:hover,
   margin: 0;
 }
 
-.markdown-content li > .markdown-p:first-child {
-  margin-top: 0;
-}
-
-.markdown-content li > .markdown-p:last-child {
-  margin-bottom: 0;
-}
-
-/* Adjacent paragraphs and lists - tighter spacing */
-.markdown-content .markdown-list + .markdown-p,
-.markdown-content .markdown-p + .markdown-list {
-  margin-top: 0.25em;
-}
-
 .markdown-content .markdown-link {
   color: var(--gold);
   text-decoration: none;
@@ -1493,28 +1480,19 @@ button:hover,
   opacity: 0.8;
 }
 
-/* Tighter list spacing */
+/* List spacing - 6px from paragraph, 2px between items */
 .markdown-content .markdown-list {
-  margin: 0.25em 0;
+  margin: 0;
   padding-left: 1.25rem;
   list-style: disc;
-}
-
-.markdown-content .markdown-list:first-child {
-  margin-top: 0;
-}
-
-.markdown-content .markdown-list:last-child {
-  margin-bottom: 0;
 }
 
 .markdown-content .markdown-list-ordered {
   list-style: decimal;
 }
 
-/* Tight list items - 0.25em gap */
 .markdown-content .markdown-list li {
-  margin-bottom: 0.25em;
+  margin-bottom: 2px;
 }
 
 .markdown-content .markdown-list li:last-child {

@@ -111,6 +111,39 @@ test.describe('CAP Sign-in Flow', () => {
     await page.waitForTimeout(1000);
     
     await takeScreenshots(page, 'orders-answer-alex');
+    
+    // Measure gap between paragraph and list in the orders answer
+    const gaps = await page.evaluate(() => {
+      const content = document.querySelector('.message.assistant:last-child .markdown-content');
+      if (!content) return { pToUl: -1, liToLi: -1 };
+      
+      const p = content.querySelector('.markdown-p');
+      const ul = content.querySelector('.markdown-list');
+      const lis = content.querySelectorAll('.markdown-list li');
+      
+      let pToUl = -1;
+      let liToLi = -1;
+      
+      if (p && ul) {
+        const pRect = p.getBoundingClientRect();
+        const ulRect = ul.getBoundingClientRect();
+        pToUl = Math.round(ulRect.top - pRect.bottom);
+      }
+      
+      if (lis.length >= 2) {
+        const li1Rect = lis[0].getBoundingClientRect();
+        const li2Rect = lis[1].getBoundingClientRect();
+        liToLi = Math.round(li2Rect.top - li1Rect.bottom);
+      }
+      
+      return { pToUl, liToLi };
+    });
+    
+    console.log(`Measured gaps - p to ul: ${gaps.pToUl}px, li to li: ${gaps.liToLi}px`);
+    
+    // Gap between paragraph and list should be 8px or less
+    expect(gaps.pToUl).toBeLessThanOrEqual(8);
+    expect(gaps.pToUl).toBeGreaterThanOrEqual(0);
   });
 
   test('c. Add to cart and checkout - confirmation card', async ({ page }) => {
@@ -292,5 +325,50 @@ test.describe('CAP Sign-in Flow', () => {
     }
     
     await takeScreenshots(page, 'orders-answer-jordan');
+  });
+
+  test('e. Returns policy has sensible paragraph spacing', async ({ page }) => {
+    await page.goto(`${BASE_URL}/try`);
+    await page.waitForSelector('.chat-card');
+    await page.waitForFunction(() => {
+      const preview = document.querySelector('.agent-txt-preview');
+      return preview && !preview.textContent?.includes('Loading');
+    }, { timeout: 10000 });
+    
+    // Ask about returns policy - should return multi-paragraph answer
+    const textarea = page.locator('.chat-input-area textarea');
+    await textarea.fill('What is your return policy?');
+    await page.locator('.send-btn').click();
+    
+    // Wait for response
+    await page.waitForSelector('.message.assistant', { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    
+    await takeScreenshots(page, 'returns-policy');
+    
+    // Measure paragraph spacing
+    const gaps = await page.evaluate(() => {
+      const content = document.querySelector('.message.assistant .markdown-content');
+      if (!content) return { p1ToP2: -1 };
+      
+      const paragraphs = content.querySelectorAll('.markdown-p');
+      let p1ToP2 = -1;
+      
+      if (paragraphs.length >= 2) {
+        const p1Rect = paragraphs[0].getBoundingClientRect();
+        const p2Rect = paragraphs[1].getBoundingClientRect();
+        p1ToP2 = Math.round(p2Rect.top - p1Rect.bottom);
+      }
+      
+      return { p1ToP2 };
+    });
+    
+    console.log(`Returns policy paragraph gap: ${gaps.p1ToP2}px`);
+    
+    // Paragraph spacing should be sensible (between 4-12px)
+    if (gaps.p1ToP2 >= 0) {
+      expect(gaps.p1ToP2).toBeGreaterThanOrEqual(4);
+      expect(gaps.p1ToP2).toBeLessThanOrEqual(12);
+    }
   });
 });
