@@ -28,27 +28,6 @@ type AuthState = {
   scope?: string
 } | null
 
-type CompareResult = {
-  cap: {
-    reply: string
-    toolCalls: string[]
-    steps: number
-    tokens: { input: number; output: number; total: number }
-    timeMs: number
-    error?: string
-  }
-  fetch: {
-    reply: string
-    toolCalls: string[]
-    steps: number
-    tokens: { input: number; output: number; total: number }
-    timeMs: number
-    error?: string
-  }
-  message: string
-  error?: string
-}
-
 const demoQuestions = [
   { label: 'Search products', message: 'Show me trail running shoes under $150' },
   { label: 'Shipping policy', message: 'What is your shipping policy?' },
@@ -96,18 +75,14 @@ export default function TryPage() {
   const [showRaw, setShowRaw] = useState(false)
   const lastAssistantRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
-  const [compareResult, setCompareResult] = useState<CompareResult | null>(null)
-  const [compareError, setCompareError] = useState<string | null>(null)
-  const [comparing, setComparing] = useState(false)
-  const [activeTab, setActiveTab] = useState<'chat' | 'compare'>('chat')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const compareTextareaRef = useRef<HTMLTextAreaElement>(null)
   const chatInputRef = useRef<HTMLDivElement>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
   const hasAutoSubmitted = useRef(false)
   const [auth, setAuth] = useState<AuthState>(null)
   const [loginInProgress, setLoginInProgress] = useState(false)
   const pendingMessageRef = useRef<string | null>(null)
+  const threadRef = useRef<string | null>(null)
 
   useEffect(() => {
     fetch('/agent.txt')
@@ -252,7 +227,11 @@ export default function TryPage() {
           let customerId = tokenData.access_token.replace(/^cap_(at_)?/, '')
           try {
             const userInfoRes = await fetch('/api/userinfo', {
-              headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+              headers: {
+                'Authorization': `Bearer ${tokenData.access_token}`,
+                'CAP-Version': '1.0',
+                'CAP-From': `agent:${AGENT_ID}`,
+              },
             })
             if (userInfoRes.ok) {
               const userInfo = await userInfoRes.json()
@@ -458,7 +437,6 @@ export default function TryPage() {
       abortControllerRef.current = null
     }
     setLoading(false)
-    setComparing(false)
   }, [])
 
   const sendMessage = async (message: string, overrideAuth?: AuthState) => {
@@ -491,14 +469,27 @@ export default function TryPage() {
         headers['CAP-Scope'] = 'write'
       }
 
-      const res = await fetch('/cap/v1/messages', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ message, accept: ['items'] }),
-        signal,
-      })
+      const post = (previousId: string | null) =>
+        fetch('/cap/v1/messages', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            message,
+            accept: ['items'],
+            ...(previousId ? { previous_message_id: previousId } : {}),
+          }),
+          signal,
+        }).then((response) => response.json())
 
-      let data = await res.json()
+      let data = await post(threadRef.current)
+      const dropped =
+        data.error?.code === 'not_found' ||
+        (data.error?.code === 'conflict' && /too long/i.test(data.error.message || ''))
+      if (dropped && threadRef.current) {
+        threadRef.current = null
+        data = await post(null)
+      }
+      if (typeof data.id === 'string') threadRef.current = data.id
       
       // Handle login_required error
       if (data.error?.code === 'login_required') {
@@ -609,59 +600,9 @@ export default function TryPage() {
     }
   }
 
-  const runComparison = async (message: string) => {
-    if (!message.trim() || comparing) return
-    
-    setComparing(true)
-    setCompareResult(null)
-    setCompareError(null)
-    setInput('')
-    
-    abortControllerRef.current = new AbortController()
-    const signal = abortControllerRef.current.signal
-    
-    try {
-      const res = await fetch('/api/compare', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-        signal,
-      })
-      
-      // Handle non-JSON responses gracefully
-      const contentType = res.headers.get('content-type') || ''
-      if (!contentType.includes('application/json')) {
-        const text = await res.text()
-        throw new Error(text.includes('timeout') || text.includes('FUNCTION_INVOCATION_TIMEOUT') 
-          ? 'Request timed out. The comparison takes a while - try again or use a simpler question.'
-          : `Server error: ${text.slice(0, 100)}`)
-      }
-      
-      const data = await res.json()
-      if (data.error && !data.cap && !data.fetch) {
-        setCompareError(data.error)
-      } else {
-        setCompareResult(data)
-      }
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        setCompareError('Stopped')
-      } else {
-        setCompareError(err instanceof Error ? err.message : 'Comparison failed')
-      }
-    } finally {
-      setComparing(false)
-      abortControllerRef.current = null
-    }
-  }
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (activeTab === 'compare') {
-      runComparison(input)
-    } else {
-      sendMessage(input)
-    }
+    sendMessage(input)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -679,22 +620,6 @@ export default function TryPage() {
           <p>Send questions to Harbor Goods through the Concierge Agent Protocol</p>
         </div>
 
-        <div className="tab-switcher">
-          <button
-            onClick={() => setActiveTab('chat')}
-            className={`tab-btn ${activeTab === 'chat' ? 'active' : ''}`}
-          >
-            Chat with CAP
-          </button>
-          <button
-            onClick={() => setActiveTab('compare')}
-            className={`tab-btn ${activeTab === 'compare' ? 'active' : ''}`}
-          >
-            Compare CAP vs Fetch
-          </button>
-        </div>
-
-        {activeTab === 'chat' ? (
           <div className="chat-layout">
             <div className="chat-main">
               <div className="card chat-card">
@@ -718,11 +643,28 @@ export default function TryPage() {
                             <div className="message-bubble">
                               {msg.role === 'assistant' ? (
                                 <>
-                                  <Markdown content={msg.content} className="message-content" />
+                                  {(() => {
+                                    const canWrite = !!auth?.scope?.split(/\s+/).includes('write')
+                                    const settled = (msg.loginRequired && !!auth) || (msg.writeRequired && canWrite)
+                                    if (settled && auth) {
+                                      return (
+                                        <div className="login-card">
+                                          <div className="login-card-header">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+                                              <circle cx="12" cy="7" r="4"/>
+                                            </svg>
+                                            <span>Signed in as {auth.customerId}</span>
+                                          </div>
+                                        </div>
+                                      )
+                                    }
+                                    return <Markdown content={msg.content} className="message-content" />
+                                  })()}
                                   {msg.items && msg.items.length > 0 && (
                                     <CardList cards={msg.items} />
                                   )}
-                                  {msg.loginRequired && (
+                                  {msg.loginRequired && !auth && (
                                     <div className="login-card">
                                       <div className="login-card-header">
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -742,7 +684,7 @@ export default function TryPage() {
                                       <p className="login-hint">Demo accounts: alex/alex or jordan/jordan</p>
                                     </div>
                                   )}
-                                  {msg.writeRequired && (
+                                  {msg.writeRequired && !auth?.scope?.split(/\s+/).includes('write') && (
                                     <div className="login-card write-required">
                                       <div className="login-card-header">
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -869,6 +811,24 @@ export default function TryPage() {
                           {q.label}
                         </button>
                       ))}
+                      {!auth && (
+                        <button
+                          type="button"
+                          onClick={() => startDeviceLogin()}
+                          className="chip chip-account"
+                          disabled={loading || loginInProgress}
+                        >
+                          Sign in
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => sendMessage('Buy the Day Pack 25L')}
+                        className="chip chip-account"
+                        disabled={loading}
+                      >
+                        Buy the pack
+                      </button>
                       {auth && (
                         <>
                           <span className="chip-divider">|</span>
@@ -988,248 +948,6 @@ export default function TryPage() {
               </div>
             </aside>
           </div>
-        ) : (
-          <div className="compare-layout">
-            <div className="card compare-intro">
-              <h2>Compare: CAP vs Agent Fetching HTML Pages</h2>
-              <p>
-                See the same question answered two ways: via CAP tools (structured database queries) 
-                vs by an agent fetching and parsing HTML pages. Both use real AI model calls with actual token usage.
-              </p>
-              
-              <div className="compare-input-area">
-                <div className="chip-section">
-                  <div className="chips">
-                    {demoQuestions.map((q, i) => (
-                      <button
-                        key={i}
-                        onClick={() => runComparison(q.message)}
-                        className="chip"
-                        disabled={comparing}
-                      >
-                        {q.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <form onSubmit={handleSubmit} className="modern-input-form">
-                  <div className="modern-input-container">
-                    <textarea
-                      ref={compareTextareaRef}
-                      value={input}
-                      onChange={e => {
-                        setInput(e.target.value)
-                        adjustTextareaHeight(e.target)
-                      }}
-                      onKeyDown={handleKeyDown}
-                      placeholder="Enter a question to compare..."
-                      disabled={comparing}
-                      rows={1}
-                    />
-                    <button 
-                      type={comparing ? 'button' : 'submit'} 
-                      className={`send-btn ${comparing ? 'stop' : ''}`}
-                      onClick={comparing ? stopRequest : undefined}
-                      aria-label={comparing ? 'Stop' : 'Compare'}
-                    >
-                      {comparing ? (
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                          <rect x="3" y="3" width="10" height="10" rx="1" />
-                        </svg>
-                      ) : (
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M8 12V4M8 4L4 8M8 4L12 8" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  <div className="input-helper">
-                    Press Enter to compare, Shift+Enter for new line
-                  </div>
-                </form>
-              </div>
-            </div>
-
-            {comparing && (
-              <div className="compare-loading">
-                <div className="loading-spinner"></div>
-                <p>Running both approaches with the AI model...</p>
-              </div>
-            )}
-
-            {compareError && (
-              <div className="card compare-error">
-                <h3>Comparison {compareError === 'Stopped' ? 'Stopped' : 'Failed'}</h3>
-                <p>{compareError}</p>
-                {compareError !== 'Stopped' && (
-                  <p className="error-hint">
-                    The comparison requires AI Gateway authentication. On Vercel, this uses OIDC automatically. 
-                    For local development, set <code>AI_GATEWAY_API_KEY</code>.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {compareResult && (
-              <>
-                <div className="compare-results">
-                  <div className="card compare-card cap-result">
-                    <div className="compare-card-header">
-                      <h3>Via CAP Door</h3>
-                      <span className="badge badge-gold">Structured Tools</span>
-                    </div>
-                    
-                    {compareResult.cap.error ? (
-                      <div className="compare-error-state">
-                        <span className="error-icon">⚠</span>
-                        <span>{compareResult.cap.error}</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="compare-metrics">
-                          <div className="metric">
-                            <span className="metric-value">{compareResult.cap.steps}</span>
-                            <span className="metric-label">Tool Calls</span>
-                          </div>
-                          <div className="metric">
-                            <span className="metric-value">{compareResult.cap.tokens.total}</span>
-                            <span className="metric-label">Tokens</span>
-                          </div>
-                          <div className="metric">
-                            <span className="metric-value">{(compareResult.cap.timeMs / 1000).toFixed(1)}s</span>
-                            <span className="metric-label">Time</span>
-                          </div>
-                        </div>
-
-                        <div className="compare-detail">
-                          <h4>Tool Calls:</h4>
-                          <div className="code-block">
-                            {compareResult.cap.toolCalls.length === 0 ? (
-                              <span className="text-muted">No tools called</span>
-                            ) : (
-                              compareResult.cap.toolCalls.map((call, i) => <div key={i}>{call}</div>)
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="compare-detail">
-                          <h4>Response:</h4>
-                          <div className="response-block">
-                            <Markdown content={compareResult.cap.reply} />
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="card compare-card fetch-result">
-                    <div className="compare-card-header">
-                      <h3>Agent Fetching HTML Pages</h3>
-                      <span className="badge">Web Scraping</span>
-                    </div>
-                    
-                    {compareResult.fetch.error ? (
-                      <div className="compare-error-state">
-                        <span className="error-icon">⚠</span>
-                        <span>{compareResult.fetch.error}</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="compare-metrics">
-                          <div className="metric">
-                            <span className="metric-value">{compareResult.fetch.steps}</span>
-                            <span className="metric-label">Page Fetches</span>
-                          </div>
-                          <div className="metric">
-                            <span className="metric-value">{compareResult.fetch.tokens.total}</span>
-                            <span className="metric-label">Tokens</span>
-                          </div>
-                          <div className="metric">
-                            <span className="metric-value">{(compareResult.fetch.timeMs / 1000).toFixed(1)}s</span>
-                            <span className="metric-label">Time</span>
-                          </div>
-                        </div>
-
-                        <div className="compare-detail">
-                          <h4>Pages Fetched:</h4>
-                          <div className="code-block">
-                            {compareResult.fetch.toolCalls.length === 0 ? (
-                              <span className="text-muted">No pages fetched</span>
-                            ) : (
-                              compareResult.fetch.toolCalls.map((call, i) => <div key={i}>{call}</div>)
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="compare-detail">
-                          <h4>Response:</h4>
-                          <div className="response-block">
-                            <Markdown content={compareResult.fetch.reply} />
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {!compareResult.cap.error && !compareResult.fetch.error && (
-                  <div className="card compare-summary">
-                    <h3>Comparison Summary</h3>
-                    <div className="summary-metrics">
-                      <div className="summary-metric">
-                        <span className={`summary-value ${compareResult.cap.tokens.total <= compareResult.fetch.tokens.total ? 'positive' : 'negative'}`}>
-                          {compareResult.fetch.tokens.total > 0 
-                            ? compareResult.cap.tokens.total < compareResult.fetch.tokens.total
-                              ? `${Math.round((1 - compareResult.cap.tokens.total / compareResult.fetch.tokens.total) * 100)}% fewer`
-                              : `${Math.round((compareResult.cap.tokens.total / compareResult.fetch.tokens.total - 1) * 100)}% more`
-                            : 'N/A'}
-                        </span>
-                        <span className="summary-label">Tokens (CAP vs Fetch)</span>
-                      </div>
-                      <div className="summary-metric">
-                        <span className={`summary-value ${compareResult.cap.steps <= compareResult.fetch.steps ? 'positive' : 'negative'}`}>
-                          {compareResult.fetch.steps > 0
-                            ? compareResult.cap.steps < compareResult.fetch.steps
-                              ? `${Math.round((1 - compareResult.cap.steps / compareResult.fetch.steps) * 100)}% fewer`
-                              : compareResult.cap.steps === compareResult.fetch.steps
-                                ? 'Same'
-                                : `${Math.round((compareResult.cap.steps / compareResult.fetch.steps - 1) * 100)}% more`
-                            : 'N/A'}
-                        </span>
-                        <span className="summary-label">Steps (CAP vs Fetch)</span>
-                      </div>
-                      <div className="summary-metric">
-                        <span className={`summary-value ${compareResult.cap.timeMs <= compareResult.fetch.timeMs ? 'positive' : 'negative'}`}>
-                          {compareResult.fetch.timeMs > 0
-                            ? compareResult.cap.timeMs < compareResult.fetch.timeMs
-                              ? `${Math.round((1 - compareResult.cap.timeMs / compareResult.fetch.timeMs) * 100)}% faster`
-                              : `${Math.round((compareResult.cap.timeMs / compareResult.fetch.timeMs - 1) * 100)}% slower`
-                            : 'N/A'}
-                        </span>
-                        <span className="summary-label">Time (CAP vs Fetch)</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {!comparing && !compareResult && !compareError && (
-              <div className="compare-empty">
-                <p>Enter a question above to see how CAP compares to web scraping</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        <footer className="try-footer">
-          <p>
-            Benchmark reference: 78% lower cost than fetching, 85% lower than browsing, 74% fewer steps.
-            <br />
-            <span className="text-muted">50 tasks run three times on one synthetic store. This page measures live requests.</span>
-          </p>
-        </footer>
       </div>
     </div>
   )

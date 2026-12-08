@@ -1,0 +1,67 @@
+name: door
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: harbor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d harbor"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/harbor
+
+  flow:
+    runs-on: ubuntu-latest
+    needs: build
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: harbor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d harbor"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Ask, sign in, and place an order
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/harbor
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          if [ -z "$AI_GATEWAY_API_KEY" ]; then
+            echo "Skipping the live door flow. Add the AI_GATEWAY_API_KEY repository secret to run it."
+            exit 0
+          fi
+          bun run build
+          bun run start &
+          for _ in $(seq 1 40); do
+            curl -sf http://127.0.0.1:3000/health && break
+            sleep 1
+          done
+          node scripts/door-flow.mjs

@@ -7,10 +7,12 @@ export type CapProductCard = {
   type: 'product'
   title: string
   url: string
-  price?: string
+  price?: string | { amount: string; currency: string }
   image?: string
   stock?: string
+  availability?: string
   size?: string
+  options?: { size?: string }
   description?: string
 }
 
@@ -20,8 +22,26 @@ type ProductCardProps = {
   card: CapProductCard
 }
 
+function priceLabel(price: CapProductCard['price']): string {
+  if (!price) return ''
+  if (typeof price === 'string') return price
+  return `$${price.amount}`
+}
+
+function stockLabel(card: CapProductCard): string {
+  if (card.stock) return card.stock
+  if (card.availability === 'in_stock') return 'In stock'
+  if (card.availability === 'limited') return 'Limited'
+  if (card.availability === 'out_of_stock') return 'Out of stock'
+  return ''
+}
+
 export function ProductCard({ card }: ProductCardProps) {
-  const isInStock = card.stock?.toLowerCase().includes('stock') && !card.stock?.toLowerCase().includes('out')
+  const stock = stockLabel(card)
+  const size = card.size || card.options?.size
+  const isInStock = stock.toLowerCase().includes('stock') && !stock.toLowerCase().includes('out')
+    || card.availability === 'in_stock'
+    || card.availability === 'limited'
   
   return (
     <Link 
@@ -51,12 +71,12 @@ export function ProductCard({ card }: ProductCardProps) {
       </div>
       <div className="cap-product-info">
         <div className="cap-product-name">{card.title}</div>
-        {card.size && <div className="cap-product-size">Size: {card.size}</div>}
+        {size && <div className="cap-product-size">Size: {size}</div>}
         <div className="cap-product-meta">
-          {card.price && <span className="cap-product-price">{card.price}</span>}
-          {card.stock && (
+          {card.price && <span className="cap-product-price">{priceLabel(card.price)}</span>}
+          {stock && (
             <span className={`cap-product-stock ${isInStock ? 'in-stock' : 'out-of-stock'}`}>
-              {card.stock}
+              {stock}
             </span>
           )}
         </div>

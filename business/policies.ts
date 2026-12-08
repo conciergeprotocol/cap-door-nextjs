@@ -79,7 +79,7 @@ Final sale items (marked on product page) cannot be returned. Gift cards are non
     content: `# Warranty
 
 ## Lifetime Warranty
-Harbor Goods stands behind everything we sell. If a product fails due to a manufacturing defect, we'll repair or replace it—no matter how long you've owned it.
+Harbor Goods stands behind everything we sell. If a product fails due to a manufacturing defect, we'll repair or replace it, no matter how long you've owned it.
 
 ## What's Covered
 - Stitching and seam failures
@@ -173,7 +173,7 @@ Every product at Harbor Goods is:
 - **Fairly Priced** – No markups on gear that gets you outside
 
 ## Contact Us
-Have questions? Ask our [CAP concierge](/try) anytime—it can help with products, orders, returns, and more. Or browse our [policies](/policies/faq) for quick answers.
+Have questions? Ask our [CAP concierge](/try) anytime. It can help with products, orders, returns, and more. Or browse our [policies](/policies/faq) for quick answers.
 `,
   },
 ]
@@ -214,7 +214,7 @@ export const demoOrders = [
     status: 'delivered',
     items: [
       { productId: 'day-pack-25', size: 'One Size', quantity: 1 },
-      { productId: 'hydration-belt', size: 'L/XL (34-40")', quantity: 1 },
+      { productId: 'headlamp-pro', size: 'One Size', quantity: 1 },
     ],
   },
 ]

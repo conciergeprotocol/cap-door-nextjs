@@ -1,154 +1,100 @@
-# Harbor Goods - CAP Door Demo
+# CAP door template
 
-A complete demo of the [Concierge Agent Protocol](https://conciergeprotocol.org) showing all three pillars: **Ask**, **Sign In**, and **Act**.
+A Next.js store with a [Concierge Agent Protocol](https://conciergeprotocol.org) door. Postgres holds the catalog, the customers, and the orders. Nothing here depends on a CMS.
 
-Harbor Goods is a fictional outdoor gear store that demonstrates how CAP lets AI agents do business with your company—searching products, managing orders, and placing purchases with confirmation.
+Harbor Goods is the sample company. The protocol wiring is in `lib/cap.ts`. The company is in `business/`.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fconciergeprotocol%2Fcap-door-nextjs&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D&project-name=harbor-goods-cap&repository-name=harbor-goods-cap)
+## Run it
 
-## Features
+Postgres has to be reachable before the first request. A local database is enough:
 
-### Three Pillars of CAP
+```sh
+docker run --name harbor-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=harbor -p 5432:5432 -d postgres:16
+```
 
-| Pillar | Description | Example |
-|--------|-------------|---------|
-| **Ask** | Agents search products, check prices/stock, and read policies | "Trail shoe in size 10, in stock, under $150" |
-| **Sign In** | OAuth login for account access with data isolation | "Where is my order?" |
-| **Act** | Add to cart and place orders with human confirmation | "Add Trail Runner Pro to my cart, then checkout" |
-
-### Demo Store
-
-- **16 products** across footwear, apparel, accessories, and gear
-- **Variants** with sizes, prices, and live stock counts
-- **Policies** for shipping, returns, warranty, and FAQ
-- **Demo customers** (alex/alex, jordan/jordan) with order history
-
-### Pages
-
-- `/` - Landing page with CAP overview
-- `/products` - Product catalog with filters
-- `/products/[id]` - Product detail with size selector
-- `/policies/[slug]` - Store policies
-- `/try` - Interactive CAP demo with sample questions
-- `/dashboard` - Conversation logs (protected)
-
-## Quick Start
-
-### Deploy to Vercel (Recommended)
-
-Click the Deploy button above. It provisions a Neon Postgres database automatically.
-
-### Local Development
-
-```bash
-# Clone the repo
-git clone https://github.com/conciergeprotocol/cap-door-nextjs
-cd cap-door-nextjs
-
-# Install dependencies
+```sh
 bun install
-
-# Set up environment
 cp .env.example .env.local
-# Edit .env.local with your DATABASE_URL and AI_GATEWAY_API_KEY
-
-# Seed the database (happens automatically on first request)
-# Or manually: curl http://localhost:3000/api/seed
-
-# Start development server
+# Set DATABASE_URL and AI_GATEWAY_API_KEY
 bun dev
 ```
 
-## Environment Variables
+`bun run check` confirms the door card. `bun run flow` asks a public question, checks that an account question requires sign-in, signs in as `alex`, and places an order through the confirm page. The flow calls the real model.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | (required) | Postgres connection string |
-| `CAP_MODEL` | `nvidia/nemotron-3.5-lightning-free` | AI model ([free-tier models](https://vercel.com/ai-gateway/models?freeTier=true)) |
-| `AI_GATEWAY_API_KEY` | - | For local dev (Vercel uses OIDC automatically) |
-| `PUBLIC_URL` | (auto-detected) | Override the public URL |
-| `DASHBOARD_PASSWORD` | - | Protect the dashboard (unset = preview/dev only) |
-| `CAP_DAILY_LIMIT` | `100` | Max messages per day |
-| `CAP_DAILY_TOKENS` | `500000` | Max tokens per day |
+## Make it your company
 
-## Make It Yours
+Edit `business/` and leave `lib/cap.ts` alone.
 
-All business data is in the `/business` folder:
+| File | What it controls |
+| --- | --- |
+| `business/site.ts` | Name, confirm-page hint, and the concierge instructions |
+| `business/products.ts` | Sample catalog, seeded on first boot |
+| `business/policies.ts` | Shipping, returns, FAQ, and the demo customers |
+| `business/intent.ts` | Which questions require a login or a write grant |
+| `business/tools.ts` | How the concierge reads and changes the business |
 
-```
-business/
-├── products.ts    # Product catalog with variants
-├── policies.ts    # Shipping, returns, FAQ content
-└── tools.ts       # CAP tools for search, cart, orders
-```
+Demo accounts are `alex` / `alex` and `jordan` / `jordan`. Passwords are stored with scrypt.
 
-### Customize the Store
+## Replace the backend
 
-1. Edit `business/products.ts` to change products
-2. Edit `business/policies.ts` to change policies and FAQ
-3. Edit `business/tools.ts` to add custom tools
+`business/tools.ts` is the only file that talks to Postgres. To use an API you already have, keep the tool names and replace the SQL. The string a tool returns is what the model reads. Items pushed onto the `items` array are returned when the caller sends `accept: ["items"]`.
 
-### Add to an Existing Site
-
-Add `<link rel="agent" href="/agent.txt">` to your site's `<head>`:
-
-```html
-<link rel="agent" href="https://yoursite.com/agent.txt">
-```
-
-The CAP door will answer questions using tools you define.
-
-## CAP Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/agent.txt` | GET | Door card with CAP URL and OAuth |
-| `/cap/v1` | GET | Help text for agents |
-| `/cap/v1/messages` | POST | Send a message |
-| `/cap/v1/messages/[id]` | GET | Poll for response |
-| `/cap/v1/confirmations/[id]` | GET | Poll order confirmation |
-| `/oauth/*` | * | OAuth device flow |
-
-## Testing
-
-```bash
-# Check the door
-npx cap-check http://localhost:3000
-
-# Run the test suite
-bun test
+```ts
+search_products: tool({
+  description: 'Search the catalog.',
+  inputSchema: z.object({ query: z.string().optional() }),
+  execute: async ({ query: search }) => {
+    const res = await fetch(`${process.env.CATALOG_API}/products?q=${encodeURIComponent(search || '')}`)
+    const body = await res.json()
+    for (const product of body.products) {
+      items.push({
+        type: 'product',
+        id: product.id,
+        title: product.name,
+        url: `${baseUrl}/products/${product.id}`,
+        price: { amount: product.price, currency: 'USD' },
+        availability: product.stock > 0 ? 'in_stock' : 'out_of_stock',
+      })
+    }
+    return body.products.map((product) => `${product.name}, $${product.price}`).join('\n')
+  },
+}),
 ```
 
-## Architecture
+`add_to_cart` changes the cart immediately. `place_order` does not. It records a `held` action, and `lib/cap.ts` returns that as a CAP confirmation. `executeOrder` runs only after the person approves, inside one database transaction.
 
-```
-┌────────────────┐     ┌───────────────┐     ┌────────────────┐
-│   AI Agent     │────▶│   CAP Door    │────▶│    Postgres    │
-│  (any client)  │     │  (Next.js)    │     │    (Neon)      │
-└────────────────┘     └───────────────┘     └────────────────┘
-                              │
-                              ▼
-                       ┌───────────────┐
-                       │  AI Gateway   │
-                       │  (Vercel)     │
-                       └───────────────┘
-```
+`business/intent.ts` decides this before the model runs. An account question from a signed-out caller returns `login_required`. A change from a read-only login returns `write_required`.
 
-- **CAP Door**: Handles protocol, OAuth, confirmations
-- **AI Gateway**: Authenticates via OIDC, routes to model
-- **Postgres**: Products, customers, orders, conversations
+## Catalog search
 
-## Benchmark Reference
+The sample catalog is small, so the whole list is written into the concierge prompt in `business/site.ts`. The model matches "trail running shoes" to "Trail Runner Pro" without a search index. `search_products` and `get_product` still read Postgres for the current stock and the product url.
 
-CAP showed 78% lower cost than fetching the site and 85% lower than browsing in benchmarks. The `/try` page measures live requests—it is not the benchmark.
+That stops being a good idea somewhere around a hundred products, when the prompt gets expensive and slow. Two replacements, both in `search_products`:
 
-> "50 tasks run three times on one synthetic store"
+- **Postgres full-text search.** Add a generated `tsvector` column and query it with `websearch_to_tsquery`. Stemming handles "shoes" and "shoe". It does not know that a "jacket" is the Rain Shell unless the description says jacket.
+- **Semantic search with `pgvector`.** Neon supports the extension. Embed each product at seed time through the AI Gateway, then order results by cosine distance. This is what you want for a large catalog, or for questions like "something for night hikes". Re-embed when the product copy changes. A query costs one embedding call.
 
-## Learn More
+## Environment
 
-- [CAP Specification](https://conciergeprotocol.org/docs/spec)
-- [CAP Usage Guide](https://conciergeprotocol.org/cap.txt)
-- [Vercel AI Gateway](https://vercel.com/docs/ai-gateway)
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | required | Postgres connection string |
+| `AI_GATEWAY_API_KEY` | | Local model calls. On Vercel, OIDC is used instead |
+| `CAP_MODEL` | `anthropic/claude-sonnet-4.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door retries with `google/gemini-2.5-flash` |
+| `PUBLIC_URL` | request host | Origin written into `agent.txt` |
+| `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset is open in development and hidden in production |
+| `SEED_TOKEN` | | In production, `POST /api/seed` requires this value in `x-seed-token`. The first door request still seeds |
+| `CAP_DAILY_LIMIT` | `100` | Messages per caller per day |
+| `CAP_DAILY_TOKENS` | `500000` | Token cap for one answer instance |
+
+## Endpoints
+
+| Path | Role |
+| --- | --- |
+| `/agent.txt` | Door card. The home page also sends `Link: </agent.txt>; rel="agent"` |
+| `/cap/v1/messages` | Ask |
+| `/oauth` | Device login |
+| `/try` | The page a person uses |
 
 ## License
 
