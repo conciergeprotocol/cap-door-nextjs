@@ -17,6 +17,7 @@ type CompareResult = {
     steps: number
     tokens: { input: number; output: number; total: number }
     timeMs: number
+    error?: string
   }
   fetch: {
     reply: string
@@ -24,14 +25,16 @@ type CompareResult = {
     steps: number
     tokens: { input: number; output: number; total: number }
     timeMs: number
+    error?: string
   }
   message: string
+  error?: string
 }
 
 const demoQuestions = [
-  { label: 'Search products', message: 'Trail shoe in size 10, in stock, under $150', pillar: 'ask' },
-  { label: 'Check shipping', message: 'What is your shipping policy?', pillar: 'ask' },
-  { label: 'Returns policy', message: 'How do I return an item?', pillar: 'ask' },
+  { label: 'Search products', message: 'Trail shoe in size 10, in stock, under $150' },
+  { label: 'Shipping policy', message: 'What is your shipping policy?' },
+  { label: 'Returns', message: 'How do I return an item?' },
 ]
 
 export default function TryPage() {
@@ -41,6 +44,7 @@ export default function TryPage() {
   const [agentTxt, setAgentTxt] = useState('')
   const [showRaw, setShowRaw] = useState(false)
   const [compareResult, setCompareResult] = useState<CompareResult | null>(null)
+  const [compareError, setCompareError] = useState<string | null>(null)
   const [comparing, setComparing] = useState(false)
   const [activeTab, setActiveTab] = useState<'chat' | 'compare'>('chat')
 
@@ -110,6 +114,7 @@ export default function TryPage() {
     
     setComparing(true)
     setCompareResult(null)
+    setCompareError(null)
     setInput('')
     
     try {
@@ -120,13 +125,13 @@ export default function TryPage() {
       })
       
       const data = await res.json()
-      if (data.error) {
-        throw new Error(data.error)
+      if (data.error && !data.cap && !data.fetch) {
+        setCompareError(data.error)
+      } else {
+        setCompareResult(data)
       }
-      setCompareResult(data)
     } catch (err) {
-      console.error('Comparison failed:', err)
-      alert(`Comparison failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+      setCompareError(err instanceof Error ? err.message : 'Comparison failed')
     } finally {
       setComparing(false)
     }
@@ -142,46 +147,42 @@ export default function TryPage() {
   }
 
   return (
-    <div className="py-8">
+    <div className="try-page">
       <div className="container">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold mb-2">Try the CAP Door</h1>
-            <p className="text-muted">
-              Send questions to Harbor Goods through the Concierge Agent Protocol
-            </p>
-          </div>
+        <div className="try-header">
+          <h1>Try the CAP Door</h1>
+          <p>Send questions to Harbor Goods through the Concierge Agent Protocol</p>
+        </div>
 
-          {/* Tab switcher */}
-          <div className="flex justify-center gap-2 mb-6">
-            <button
-              onClick={() => setActiveTab('chat')}
-              className={`btn ${activeTab === 'chat' ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              Chat with CAP
-            </button>
-            <button
-              onClick={() => setActiveTab('compare')}
-              className={`btn ${activeTab === 'compare' ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              Compare CAP vs Fetch
-            </button>
-          </div>
+        <div className="tab-switcher">
+          <button
+            onClick={() => setActiveTab('chat')}
+            className={`tab-btn ${activeTab === 'chat' ? 'active' : ''}`}
+          >
+            Chat with CAP
+          </button>
+          <button
+            onClick={() => setActiveTab('compare')}
+            className={`tab-btn ${activeTab === 'compare' ? 'active' : ''}`}
+          >
+            Compare CAP vs Fetch
+          </button>
+        </div>
 
-          {activeTab === 'chat' ? (
-            <div className="grid grid-2 gap-8">
-              {/* Chat panel */}
-              <div className="card">
-                <h2 className="font-semibold mb-4">Ask the Concierge</h2>
+        {activeTab === 'chat' ? (
+          <div className="chat-layout">
+            <div className="chat-main">
+              <div className="card chat-card">
+                <h2>Ask the Concierge</h2>
                 
-                <div className="mb-4">
-                  <div className="text-sm text-muted mb-2">Try these questions:</div>
-                  <div className="flex flex-wrap gap-2">
+                <div className="chip-section">
+                  <span className="chip-label">Try these questions:</span>
+                  <div className="chips">
                     {demoQuestions.map((q, i) => (
                       <button
                         key={i}
                         onClick={() => sendMessage(q.message)}
-                        className="text-xs px-2 py-1 rounded bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                        className="chip"
                         disabled={loading}
                       >
                         {q.label}
@@ -190,35 +191,29 @@ export default function TryPage() {
                   </div>
                 </div>
 
-                <div className="border rounded-lg h-80 overflow-y-auto mb-4 p-4 bg-gray-50 dark:bg-gray-800/50">
+                <div className="chat-messages">
                   {messages.length === 0 ? (
-                    <div className="text-center text-muted text-sm h-full flex items-center justify-center">
+                    <div className="chat-empty">
                       Ask a question to get started
                     </div>
                   ) : (
-                    <div className="space-y-4">
+                    <div className="messages-list">
                       {messages.map((msg, i) => (
-                        <div key={i} className={`${msg.role === 'user' ? 'text-right' : ''}`}>
-                          <div
-                            className={`inline-block max-w-[85%] rounded-lg px-4 py-2 text-sm ${
-                              msg.role === 'user'
-                                ? 'bg-navy text-white'
-                                : 'bg-white dark:bg-gray-700 border'
-                            }`}
-                          >
-                            <div style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</div>
+                        <div key={i} className={`message ${msg.role}`}>
+                          <div className="message-bubble">
+                            <div className="message-content">{msg.content}</div>
                             {msg.time && (
-                              <div className="text-xs opacity-60 mt-1">{(msg.time / 1000).toFixed(1)}s</div>
+                              <div className="message-time">{(msg.time / 1000).toFixed(1)}s</div>
                             )}
                           </div>
                         </div>
                       ))}
                       {loading && (
-                        <div className="inline-block rounded-lg px-4 py-2 bg-white dark:bg-gray-700 border">
-                          <div className="flex gap-1">
-                            <span className="animate-bounce">●</span>
-                            <span className="animate-bounce" style={{ animationDelay: '0.1s' }}>●</span>
-                            <span className="animate-bounce" style={{ animationDelay: '0.2s' }}>●</span>
+                        <div className="message assistant">
+                          <div className="message-bubble">
+                            <div className="typing-indicator">
+                              <span></span><span></span><span></span>
+                            </div>
                           </div>
                         </div>
                       )}
@@ -226,13 +221,12 @@ export default function TryPage() {
                   )}
                 </div>
 
-                <form onSubmit={handleSubmit} className="flex gap-2">
+                <form onSubmit={handleSubmit} className="chat-input-form">
                   <input
                     type="text"
                     value={input}
                     onChange={e => setInput(e.target.value)}
                     placeholder="Ask about products, policies..."
-                    className="flex-1"
                     disabled={loading}
                   />
                   <button type="submit" className="btn btn-primary" disabled={loading}>
@@ -240,269 +234,282 @@ export default function TryPage() {
                   </button>
                 </form>
               </div>
-
-              {/* Info panel */}
-              <div className="space-y-6">
-                <div className="card">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-semibold">agent.txt</h3>
-                    <Link href="/agent.txt" className="text-xs text-muted hover:text-foreground">View raw</Link>
-                  </div>
-                  <pre className="text-xs bg-gray-100 dark:bg-gray-800 p-3 rounded overflow-x-auto">
-                    {agentTxt || 'Loading...'}
-                  </pre>
-                </div>
-
-                <div className="card">
-                  <h3 className="font-semibold mb-3">The Three Pillars</h3>
-                  <div className="space-y-3 text-sm">
-                    <div className="flex gap-3">
-                      <span className="text-gold font-mono">01</span>
-                      <div>
-                        <div className="font-medium">Ask</div>
-                        <div className="text-muted">Public questions about products and policies</div>
-                      </div>
-                    </div>
-                    <div className="flex gap-3">
-                      <span className="text-gold font-mono">02</span>
-                      <div>
-                        <div className="font-medium">Sign In</div>
-                        <div className="text-muted">OAuth login for order history and cart</div>
-                      </div>
-                    </div>
-                    <div className="flex gap-3">
-                      <span className="text-gold font-mono">03</span>
-                      <div>
-                        <div className="font-medium">Act</div>
-                        <div className="text-muted">Add to cart, place orders (with confirmation)</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {messages.length > 0 && (
-                  <div className="card">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="font-semibold">Last Response</h3>
-                      <button
-                        onClick={() => setShowRaw(!showRaw)}
-                        className="text-xs text-muted hover:text-foreground"
-                      >
-                        {showRaw ? 'Hide' : 'Show'} raw JSON
-                      </button>
-                    </div>
-                    {showRaw && messages.filter(m => m.role === 'assistant').slice(-1).map((msg, i) => (
-                      <pre key={i} className="text-xs bg-gray-100 dark:bg-gray-800 p-3 rounded overflow-x-auto max-h-48">
-                        {JSON.stringify(msg.raw, null, 2)}
-                      </pre>
-                    ))}
-                  </div>
-                )}
-
-                <div className="card bg-gray-50 dark:bg-gray-800/50">
-                  <h3 className="font-semibold mb-2">Demo Accounts</h3>
-                  <p className="text-sm text-muted mb-3">
-                    Sign in through the OAuth flow to test account features:
-                  </p>
-                  <div className="space-y-2 text-sm font-mono">
-                    <div>alex / alex</div>
-                    <div>jordan / jordan</div>
-                  </div>
-                </div>
-              </div>
             </div>
-          ) : (
-            /* Compare panel */
-            <div className="space-y-6">
-              <div className="card">
-                <h2 className="font-semibold mb-4">Compare: CAP vs Fetching Pages</h2>
-                <p className="text-sm text-muted mb-4">
-                  See the same question answered two ways: via CAP tools (structured data) vs by fetching and reading HTML pages.
-                  This is a live demo measurement, not the benchmark.
-                </p>
-                
-                <div className="mb-4">
-                  <div className="text-sm text-muted mb-2">Try these comparisons:</div>
-                  <div className="flex flex-wrap gap-2">
-                    {demoQuestions.map((q, i) => (
-                      <button
-                        key={i}
-                        onClick={() => runComparison(q.message)}
-                        className="text-xs px-2 py-1 rounded bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                        disabled={comparing}
-                      >
-                        {q.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
-                <form onSubmit={handleSubmit} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    placeholder="Enter a question to compare..."
-                    className="flex-1"
-                    disabled={comparing}
-                  />
-                  <button type="submit" className="btn btn-primary" disabled={comparing}>
-                    {comparing ? 'Running...' : 'Compare'}
-                  </button>
-                </form>
+            <aside className="chat-sidebar">
+              <div className="card">
+                <div className="card-header">
+                  <h3>agent.txt</h3>
+                  <Link href="/agent.txt" className="link-muted">View raw</Link>
+                </div>
+                <pre className="agent-txt-preview">{agentTxt || 'Loading...'}</pre>
               </div>
 
-              {compareResult && (
-                <div className="grid grid-2 gap-6">
-                  {/* CAP Result */}
-                  <div className="card border-gold">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="font-semibold text-gold">Via CAP Door</h3>
+              <div className="card">
+                <h3>The Three Pillars</h3>
+                <div className="pillars-list">
+                  <div className="pillar">
+                    <span className="pillar-num">01</span>
+                    <div>
+                      <strong>Ask</strong>
+                      <p>Public questions about products and policies</p>
+                    </div>
+                  </div>
+                  <div className="pillar">
+                    <span className="pillar-num">02</span>
+                    <div>
+                      <strong>Sign In</strong>
+                      <p>OAuth login for order history and cart</p>
+                    </div>
+                  </div>
+                  <div className="pillar">
+                    <span className="pillar-num">03</span>
+                    <div>
+                      <strong>Act</strong>
+                      <p>Add to cart, place orders (with confirmation)</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {messages.length > 0 && (
+                <div className="card">
+                  <div className="card-header">
+                    <h3>Last Response</h3>
+                    <button onClick={() => setShowRaw(!showRaw)} className="link-muted">
+                      {showRaw ? 'Hide' : 'Show'} JSON
+                    </button>
+                  </div>
+                  {showRaw && messages.filter(m => m.role === 'assistant').slice(-1).map((msg, i) => (
+                    <pre key={i} className="json-preview">
+                      {JSON.stringify(msg.raw, null, 2)}
+                    </pre>
+                  ))}
+                </div>
+              )}
+
+              <div className="card card-muted">
+                <h3>Demo Accounts</h3>
+                <p>Sign in through the OAuth flow to test account features:</p>
+                <div className="demo-accounts">
+                  <code>alex / alex</code>
+                  <code>jordan / jordan</code>
+                </div>
+              </div>
+            </aside>
+          </div>
+        ) : (
+          <div className="compare-layout">
+            <div className="card compare-intro">
+              <h2>Compare: CAP vs Agent Fetching HTML Pages</h2>
+              <p>
+                See the same question answered two ways: via CAP tools (structured database queries) 
+                vs by an agent fetching and parsing HTML pages. Both use real AI model calls with actual token usage.
+              </p>
+              
+              <div className="chip-section">
+                <span className="chip-label">Try these comparisons:</span>
+                <div className="chips">
+                  {demoQuestions.map((q, i) => (
+                    <button
+                      key={i}
+                      onClick={() => runComparison(q.message)}
+                      className="chip"
+                      disabled={comparing}
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <form onSubmit={handleSubmit} className="compare-input-form">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={e => setInput(e.target.value)}
+                  placeholder="Enter a question to compare..."
+                  disabled={comparing}
+                />
+                <button type="submit" className="btn btn-primary" disabled={comparing}>
+                  {comparing ? 'Running...' : 'Compare'}
+                </button>
+              </form>
+            </div>
+
+            {comparing && (
+              <div className="compare-loading">
+                <div className="loading-spinner"></div>
+                <p>Running both approaches with the AI model...</p>
+              </div>
+            )}
+
+            {compareError && (
+              <div className="card compare-error">
+                <h3>Comparison Failed</h3>
+                <p>{compareError}</p>
+                <p className="error-hint">
+                  The comparison requires AI Gateway authentication. On Vercel, this uses OIDC automatically. 
+                  For local development, set <code>AI_GATEWAY_API_KEY</code>.
+                </p>
+              </div>
+            )}
+
+            {compareResult && (
+              <>
+                <div className="compare-results">
+                  <div className="card compare-card cap-result">
+                    <div className="compare-card-header">
+                      <h3>Via CAP Door</h3>
                       <span className="badge badge-gold">Structured Tools</span>
                     </div>
                     
-                    <div className="grid grid-3 gap-4 mb-4 text-center">
-                      <div>
-                        <div className="text-2xl font-bold">{compareResult.cap.steps}</div>
-                        <div className="text-xs text-muted">Tool Calls</div>
+                    {compareResult.cap.error ? (
+                      <div className="compare-error-state">
+                        <span className="error-icon">⚠</span>
+                        <span>{compareResult.cap.error}</span>
                       </div>
-                      <div>
-                        <div className="text-2xl font-bold">{compareResult.cap.tokens.total}</div>
-                        <div className="text-xs text-muted">Tokens</div>
-                      </div>
-                      <div>
-                        <div className="text-2xl font-bold">{(compareResult.cap.timeMs / 1000).toFixed(1)}s</div>
-                        <div className="text-xs text-muted">Time</div>
-                      </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="compare-metrics">
+                          <div className="metric">
+                            <span className="metric-value">{compareResult.cap.steps}</span>
+                            <span className="metric-label">Tool Calls</span>
+                          </div>
+                          <div className="metric">
+                            <span className="metric-value">{compareResult.cap.tokens.total}</span>
+                            <span className="metric-label">Tokens</span>
+                          </div>
+                          <div className="metric">
+                            <span className="metric-value">{(compareResult.cap.timeMs / 1000).toFixed(1)}s</span>
+                            <span className="metric-label">Time</span>
+                          </div>
+                        </div>
 
-                    <div className="mb-4">
-                      <div className="text-sm font-medium mb-2">Tool Calls:</div>
-                      <div className="text-xs font-mono bg-gray-100 dark:bg-gray-800 p-2 rounded max-h-24 overflow-y-auto">
-                        {compareResult.cap.toolCalls.length === 0 ? (
-                          <span className="text-muted">No tools called</span>
-                        ) : (
-                          compareResult.cap.toolCalls.map((call, i) => <div key={i}>{call}</div>)
-                        )}
-                      </div>
-                    </div>
+                        <div className="compare-detail">
+                          <h4>Tool Calls:</h4>
+                          <div className="code-block">
+                            {compareResult.cap.toolCalls.length === 0 ? (
+                              <span className="text-muted">No tools called</span>
+                            ) : (
+                              compareResult.cap.toolCalls.map((call, i) => <div key={i}>{call}</div>)
+                            )}
+                          </div>
+                        </div>
 
-                    <div>
-                      <div className="text-sm font-medium mb-2">Response:</div>
-                      <div className="text-sm bg-gray-50 dark:bg-gray-800/50 p-3 rounded max-h-48 overflow-y-auto" style={{ whiteSpace: 'pre-wrap' }}>
-                        {compareResult.cap.reply}
-                      </div>
-                    </div>
+                        <div className="compare-detail">
+                          <h4>Response:</h4>
+                          <div className="response-block">{compareResult.cap.reply}</div>
+                        </div>
+                      </>
+                    )}
                   </div>
 
-                  {/* Fetch Result */}
-                  <div className="card">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="font-semibold">Via Page Fetching</h3>
-                      <span className="badge">HTML Scraping</span>
+                  <div className="card compare-card fetch-result">
+                    <div className="compare-card-header">
+                      <h3>Agent Fetching HTML Pages</h3>
+                      <span className="badge">Web Scraping</span>
                     </div>
                     
-                    <div className="grid grid-3 gap-4 mb-4 text-center">
-                      <div>
-                        <div className="text-2xl font-bold">{compareResult.fetch.steps}</div>
-                        <div className="text-xs text-muted">Page Fetches</div>
+                    {compareResult.fetch.error ? (
+                      <div className="compare-error-state">
+                        <span className="error-icon">⚠</span>
+                        <span>{compareResult.fetch.error}</span>
                       </div>
-                      <div>
-                        <div className="text-2xl font-bold">{compareResult.fetch.tokens.total}</div>
-                        <div className="text-xs text-muted">Tokens</div>
-                      </div>
-                      <div>
-                        <div className="text-2xl font-bold">{(compareResult.fetch.timeMs / 1000).toFixed(1)}s</div>
-                        <div className="text-xs text-muted">Time</div>
-                      </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="compare-metrics">
+                          <div className="metric">
+                            <span className="metric-value">{compareResult.fetch.steps}</span>
+                            <span className="metric-label">Page Fetches</span>
+                          </div>
+                          <div className="metric">
+                            <span className="metric-value">{compareResult.fetch.tokens.total}</span>
+                            <span className="metric-label">Tokens</span>
+                          </div>
+                          <div className="metric">
+                            <span className="metric-value">{(compareResult.fetch.timeMs / 1000).toFixed(1)}s</span>
+                            <span className="metric-label">Time</span>
+                          </div>
+                        </div>
 
-                    <div className="mb-4">
-                      <div className="text-sm font-medium mb-2">Pages Fetched:</div>
-                      <div className="text-xs font-mono bg-gray-100 dark:bg-gray-800 p-2 rounded max-h-24 overflow-y-auto">
-                        {compareResult.fetch.toolCalls.length === 0 ? (
-                          <span className="text-muted">No pages fetched</span>
-                        ) : (
-                          compareResult.fetch.toolCalls.map((call, i) => <div key={i}>{call}</div>)
-                        )}
-                      </div>
-                    </div>
+                        <div className="compare-detail">
+                          <h4>Pages Fetched:</h4>
+                          <div className="code-block">
+                            {compareResult.fetch.toolCalls.length === 0 ? (
+                              <span className="text-muted">No pages fetched</span>
+                            ) : (
+                              compareResult.fetch.toolCalls.map((call, i) => <div key={i}>{call}</div>)
+                            )}
+                          </div>
+                        </div>
 
-                    <div>
-                      <div className="text-sm font-medium mb-2">Response:</div>
-                      <div className="text-sm bg-gray-50 dark:bg-gray-800/50 p-3 rounded max-h-48 overflow-y-auto" style={{ whiteSpace: 'pre-wrap' }}>
-                        {compareResult.fetch.reply}
+                        <div className="compare-detail">
+                          <h4>Response:</h4>
+                          <div className="response-block">{compareResult.fetch.reply}</div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {!compareResult.cap.error && !compareResult.fetch.error && (
+                  <div className="card compare-summary">
+                    <h3>Comparison Summary</h3>
+                    <div className="summary-metrics">
+                      <div className="summary-metric">
+                        <span className={`summary-value ${compareResult.cap.tokens.total <= compareResult.fetch.tokens.total ? 'positive' : 'negative'}`}>
+                          {compareResult.fetch.tokens.total > 0 
+                            ? compareResult.cap.tokens.total < compareResult.fetch.tokens.total
+                              ? `${Math.round((1 - compareResult.cap.tokens.total / compareResult.fetch.tokens.total) * 100)}% fewer`
+                              : `${Math.round((compareResult.cap.tokens.total / compareResult.fetch.tokens.total - 1) * 100)}% more`
+                            : 'N/A'}
+                        </span>
+                        <span className="summary-label">Tokens (CAP vs Fetch)</span>
+                      </div>
+                      <div className="summary-metric">
+                        <span className={`summary-value ${compareResult.cap.steps <= compareResult.fetch.steps ? 'positive' : 'negative'}`}>
+                          {compareResult.fetch.steps > 0
+                            ? compareResult.cap.steps < compareResult.fetch.steps
+                              ? `${Math.round((1 - compareResult.cap.steps / compareResult.fetch.steps) * 100)}% fewer`
+                              : compareResult.cap.steps === compareResult.fetch.steps
+                                ? 'Same'
+                                : `${Math.round((compareResult.cap.steps / compareResult.fetch.steps - 1) * 100)}% more`
+                            : 'N/A'}
+                        </span>
+                        <span className="summary-label">Steps (CAP vs Fetch)</span>
+                      </div>
+                      <div className="summary-metric">
+                        <span className={`summary-value ${compareResult.cap.timeMs <= compareResult.fetch.timeMs ? 'positive' : 'negative'}`}>
+                          {compareResult.fetch.timeMs > 0
+                            ? compareResult.cap.timeMs < compareResult.fetch.timeMs
+                              ? `${Math.round((1 - compareResult.cap.timeMs / compareResult.fetch.timeMs) * 100)}% faster`
+                              : `${Math.round((compareResult.cap.timeMs / compareResult.fetch.timeMs - 1) * 100)}% slower`
+                            : 'N/A'}
+                        </span>
+                        <span className="summary-label">Time (CAP vs Fetch)</span>
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </>
+            )}
 
-              {compareResult && (
-                <div className="card bg-gray-50 dark:bg-gray-800/50">
-                  <h3 className="font-semibold mb-2">Comparison Summary</h3>
-                  <div className="grid grid-3 gap-4 text-center">
-                    <div>
-                      <div className="text-lg font-bold">
-                        {compareResult.cap.tokens.total < compareResult.fetch.tokens.total ? (
-                          <span className="text-green-600">
-                            {Math.round((1 - compareResult.cap.tokens.total / compareResult.fetch.tokens.total) * 100)}% fewer
-                          </span>
-                        ) : (
-                          <span className="text-red-600">
-                            {Math.round((compareResult.cap.tokens.total / compareResult.fetch.tokens.total - 1) * 100)}% more
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted">Tokens (CAP vs Fetch)</div>
-                    </div>
-                    <div>
-                      <div className="text-lg font-bold">
-                        {compareResult.cap.steps < compareResult.fetch.steps ? (
-                          <span className="text-green-600">
-                            {Math.round((1 - compareResult.cap.steps / compareResult.fetch.steps) * 100)}% fewer
-                          </span>
-                        ) : compareResult.cap.steps === compareResult.fetch.steps ? (
-                          <span>Same</span>
-                        ) : (
-                          <span className="text-red-600">
-                            {Math.round((compareResult.cap.steps / compareResult.fetch.steps - 1) * 100)}% more
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted">Steps (CAP vs Fetch)</div>
-                    </div>
-                    <div>
-                      <div className="text-lg font-bold">
-                        {compareResult.cap.timeMs < compareResult.fetch.timeMs ? (
-                          <span className="text-green-600">
-                            {Math.round((1 - compareResult.cap.timeMs / compareResult.fetch.timeMs) * 100)}% faster
-                          </span>
-                        ) : (
-                          <span className="text-red-600">
-                            {Math.round((compareResult.cap.timeMs / compareResult.fetch.timeMs - 1) * 100)}% slower
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted">Time (CAP vs Fetch)</div>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted text-center mt-4">
-                    Live demo measurement. Benchmark: 50 tasks run three times on one synthetic store.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="mt-8 text-center text-sm text-muted">
-            <p>
-              Benchmark reference: 78% lower cost than fetching, 85% lower than browsing, 74% fewer steps.
-              <br />
-              50 tasks run three times on one synthetic store. This page measures live requests, not the benchmark.
-            </p>
+            {!comparing && !compareResult && !compareError && (
+              <div className="compare-empty">
+                <p>Enter a question above to see how CAP compares to web scraping</p>
+              </div>
+            )}
           </div>
-        </div>
+        )}
+
+        <footer className="try-footer">
+          <p>
+            Benchmark reference: 78% lower cost than fetching, 85% lower than browsing, 74% fewer steps.
+            <br />
+            <span className="text-muted">50 tasks run three times on one synthetic store. This page measures live requests.</span>
+          </p>
+        </footer>
       </div>
     </div>
   )

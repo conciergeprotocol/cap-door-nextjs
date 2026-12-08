@@ -1,13 +1,21 @@
 import { Pool, type QueryResult } from 'pg'
-import Database from 'better-sqlite3'
 import path from 'path'
 import fs from 'fs'
 
 type DbMode = 'postgres' | 'sqlite'
+type SqliteDatabase = {
+  pragma(value: string): void
+  prepare(sql: string): {
+    all(...params: unknown[]): unknown[]
+    run(...params: unknown[]): { changes: number }
+  }
+  exec(sql: string): void
+}
 
 let pool: Pool | null = null
-let sqliteDb: Database.Database | null = null
+let sqliteDb: SqliteDatabase | null = null
 let mode: DbMode | null = null
+let sqliteLoadError: Error | null = null
 
 function getMode(): DbMode {
   if (mode) return mode
@@ -30,17 +38,28 @@ export function getPool(): Pool {
   return pool
 }
 
-function getSqliteDb(): Database.Database {
-  if (!sqliteDb) {
+async function loadSqlite(): Promise<SqliteDatabase> {
+  if (sqliteLoadError) {
+    throw sqliteLoadError
+  }
+  if (sqliteDb) {
+    return sqliteDb
+  }
+  
+  try {
+    const Database = (await import('better-sqlite3')).default
     const dataDir = path.join(process.cwd(), 'data')
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true })
     }
     const dbPath = path.join(dataDir, 'harbor.sqlite')
-    sqliteDb = new Database(dbPath)
+    sqliteDb = new Database(dbPath) as SqliteDatabase
     sqliteDb.pragma('journal_mode = WAL')
+    return sqliteDb
+  } catch (err) {
+    sqliteLoadError = err instanceof Error ? err : new Error('Failed to load SQLite')
+    throw sqliteLoadError
   }
-  return sqliteDb
 }
 
 type QueryResultLike<T> = {
@@ -57,7 +76,7 @@ export async function query<T extends Record<string, unknown> = Record<string, u
     return pool.query<T>(text, params) as Promise<QueryResultLike<T>>
   }
   
-  const db = getSqliteDb()
+  const db = await loadSqlite()
   const sqliteText = convertPgToSqlite(text)
   
   try {
@@ -303,14 +322,14 @@ export async function initSchema(): Promise<void> {
   if (getMode() === 'postgres') {
     await query(pgSchema)
   } else {
-    const db = getSqliteDb()
+    const db = await loadSqlite()
     db.exec(sqliteSchema)
   }
 }
 
 export async function isSeeded(): Promise<boolean> {
   try {
-    const result = await query<{ count: number }>('SELECT 1 as count FROM seed_status WHERE id = ?', ['harbor_goods'])
+    const result = await query<{ count: number }>('SELECT 1 as count FROM seed_status WHERE id = $1', ['harbor_goods'])
     return result.rows.length > 0
   } catch {
     return false

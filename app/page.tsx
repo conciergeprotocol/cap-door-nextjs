@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { headers } from 'next/headers'
+import { heroImage, products } from '@/business/products'
 
 export default async function Home() {
   const headersList = await headers()
@@ -7,11 +9,23 @@ export default async function Home() {
   const proto = headersList.get('x-forwarded-proto') || 'https'
   const baseUrl = `${proto}://${host}`
 
+  const featuredProducts = products.slice(0, 4)
+
   return (
     <>
-      {/* Hero Section */}
-      <section className="py-16 border-b">
-        <div className="container">
+      {/* Hero Section with Background Image */}
+      <section className="hero-section">
+        <div className="hero-image">
+          <Image
+            src={heroImage.url}
+            alt="Outdoor adventure"
+            fill
+            priority
+            style={{ objectFit: 'cover' }}
+          />
+          <div className="hero-overlay" />
+        </div>
+        <div className="container hero-content">
           <div className="max-w-2xl">
             <div className="badge badge-gold mb-4">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="mr-1">
@@ -20,24 +34,34 @@ export default async function Home() {
               </svg>
               CAP-Enabled Store
             </div>
-            <h1 className="text-4xl font-bold mb-4">
+            <h1 className="text-4xl font-bold mb-4" style={{ textShadow: '0 2px 4px rgba(0,0,0,0.3)' }}>
               Quality outdoor gear.
               <br />
               <span className="text-gold">With a concierge.</span>
             </h1>
-            <p className="text-lg text-muted mb-6">
+            <p className="text-lg mb-6" style={{ color: 'rgba(255,255,255,0.9)', textShadow: '0 1px 2px rgba(0,0,0,0.3)' }}>
               Harbor Goods is a demo store showing the three pillars of the Concierge Agent Protocol: 
               Ask questions, Sign in for account access, and Act with confirmation.
             </p>
             <div className="flex gap-4">
-              <Link href="/try" className="btn btn-primary">
+              <Link href="/try" className="btn btn-gold">
                 Try the CAP Door
               </Link>
-              <Link href="/products" className="btn btn-secondary">
+              <Link href="/products" className="btn" style={{ background: 'rgba(255,255,255,0.9)', color: '#182746' }}>
                 Browse Products
               </Link>
             </div>
           </div>
+        </div>
+        <div className="hero-credit">
+          Photo by{' '}
+          <a href={`https://unsplash.com/@${heroImage.credit.username}?utm_source=harbor_goods&utm_medium=referral`} target="_blank" rel="noopener">
+            {heroImage.credit.name}
+          </a>{' '}
+          on{' '}
+          <a href="https://unsplash.com/?utm_source=harbor_goods&utm_medium=referral" target="_blank" rel="noopener">
+            Unsplash
+          </a>
         </div>
       </section>
 
@@ -80,7 +104,42 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Featured Categories */}
+      {/* Featured Products */}
+      <section className="py-16 border-t">
+        <div className="container">
+          <div className="flex justify-between items-center mb-8">
+            <h2 className="text-2xl font-semibold">Featured Gear</h2>
+            <Link href="/products" className="text-gold hover:underline">
+              View all →
+            </Link>
+          </div>
+          <div className="grid grid-4 gap-6">
+            {featuredProducts.map(product => (
+              <Link key={product.id} href={`/products/${product.id}`} className="card card-hover product-card">
+                <div className="product-image-wrapper">
+                  <Image
+                    src={product.imageUrl}
+                    alt={product.name}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 25vw"
+                    style={{ objectFit: 'cover' }}
+                  />
+                </div>
+                <div className="p-4">
+                  <h3 className="font-semibold mb-1">{product.name}</h3>
+                  <p className="text-sm text-muted line-clamp-2 mb-2">{product.description}</p>
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold">${product.basePrice.toFixed(2)}</span>
+                    <span className="badge badge-green text-xs">In Stock</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Shop by Category */}
       <section className="py-16 border-t">
         <div className="container">
           <h2 className="text-2xl font-semibold mb-8">Shop by Category</h2>

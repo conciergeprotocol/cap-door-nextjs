@@ -190,12 +190,14 @@ async function runCapPath(message: string, baseUrl: string, model: ModelType) {
       timeMs: endTime - startTime,
     }
   } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error'
     return {
-      reply: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      reply: '',
       toolCalls,
       steps: toolCalls.length,
       tokens: { input: 0, output: 0, total: 0 },
       timeMs: Date.now() - startTime,
+      error: errorMsg,
     }
   }
 }
@@ -271,12 +273,14 @@ async function runFetchPath(message: string, baseUrl: string, model: ModelType) 
       timeMs: endTime - startTime,
     }
   } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error'
     return {
-      reply: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      reply: '',
       toolCalls,
       steps: toolCalls.length,
       tokens: { input: 0, output: 0, total: 0 },
       timeMs: Date.now() - startTime,
+      error: errorMsg,
     }
   }
 }
