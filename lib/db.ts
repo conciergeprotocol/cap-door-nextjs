@@ -77,18 +77,18 @@ export async function query<T extends Record<string, unknown> = Record<string, u
   }
   
   const db = await loadSqlite()
-  const sqliteText = convertPgToSqlite(text)
+  const { sql: sqliteText, params: sqliteParams } = convertPgToSqliteWithParams(text, params)
   
   try {
     const isSelect = /^\s*(SELECT|WITH)/i.test(sqliteText)
     
     if (isSelect) {
       const stmt = db.prepare(sqliteText)
-      const rows = (params ? stmt.all(...params) : stmt.all()) as T[]
+      const rows = (sqliteParams.length > 0 ? stmt.all(...sqliteParams) : stmt.all()) as T[]
       return { rows, rowCount: rows.length }
     } else {
       const stmt = db.prepare(sqliteText)
-      const result = params ? stmt.run(...params) : stmt.run()
+      const result = sqliteParams.length > 0 ? stmt.run(...sqliteParams) : stmt.run()
       return { rows: [], rowCount: result.changes }
     }
   } catch (err) {
@@ -99,11 +99,22 @@ export async function query<T extends Record<string, unknown> = Record<string, u
   }
 }
 
-function convertPgToSqlite(text: string): string {
+function convertPgToSqliteWithParams(text: string, params?: unknown[]): { sql: string; params: unknown[] } {
   let sql = text
+  const newParams: unknown[] = []
+  
+  const matches = [...sql.matchAll(/\$(\d+)/g)]
+  if (matches.length > 0 && params) {
+    matches.sort((a, b) => a.index! - b.index!)
+    for (const match of matches) {
+      const paramIndex = parseInt(match[1], 10) - 1
+      newParams.push(params[paramIndex])
+    }
+  }
+  
   let idx = 1
   while (sql.includes(`$${idx}`)) {
-    sql = sql.replace(`$${idx}`, '?')
+    sql = sql.replaceAll(`$${idx}`, '?')
     idx++
   }
   
@@ -117,7 +128,7 @@ function convertPgToSqlite(text: string): string {
   sql = sql.replace(/CREATE INDEX IF NOT EXISTS (\w+) ON (\w+)\(([^)]+)\) WHERE .*/gi, 
     'CREATE INDEX IF NOT EXISTS $1 ON $2($3)')
   
-  return sql
+  return { sql, params: newParams.length > 0 ? newParams : (params || []) }
 }
 
 export const pgSchema = `

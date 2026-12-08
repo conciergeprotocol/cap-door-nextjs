@@ -92,45 +92,63 @@ export default function OGImage() {
           AI agents ask. The store answers.
         </div>
 
-        {/* CAP Badge */}
+        {/* Official CAP Badge */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            padding: '12px 24px',
-            background: 'rgba(223, 167, 92, 0.15)',
-            borderRadius: '8px',
-            border: '1px solid rgba(223, 167, 92, 0.3)',
+            borderRadius: '4px',
+            overflow: 'hidden',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              fontSize: '18px',
-              fontWeight: 600,
-              color: '#DFA75C',
-            }}
+          <svg
+            width="156"
+            height="22"
+            viewBox="0 0 156 22"
           >
-            CAP
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              width: '1px',
-              height: '20px',
-              background: 'rgba(223, 167, 92, 0.5)',
-            }}
-          />
-          <div
-            style={{
-              display: 'flex',
-              fontSize: '16px',
-              color: 'rgba(255, 255, 255, 0.8)',
-            }}
-          >
-            Agents Welcome
-          </div>
+            <defs>
+              <clipPath id="r">
+                <rect width="156" height="22" rx="4" />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#r)">
+              <rect width="44" height="22" fill="#1c1c1e" />
+              <rect x="44" width="112" height="22" fill="#0b0b0c" />
+              <path d="M44.5 0v22" stroke="#ffffff" strokeOpacity="0.2" />
+            </g>
+            <rect
+              x="0.5"
+              y="0.5"
+              width="155"
+              height="21"
+              rx="3.5"
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.2"
+            />
+            <text
+              x="22"
+              y="15"
+              fill="#dfa75c"
+              fontFamily="Verdana,DejaVu Sans,Geneva,sans-serif"
+              fontSize="11"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
+              CAP
+            </text>
+            <text
+              x="100"
+              y="15"
+              fill="#d1d5db"
+              fontFamily="Verdana,DejaVu Sans,Geneva,sans-serif"
+              fontSize="11"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
+              Agents welcome
+            </text>
+          </svg>
         </div>
       </div>
     ),

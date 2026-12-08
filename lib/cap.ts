@@ -21,6 +21,7 @@ let initError: Error | null = null
 
 const MODEL_NAME = process.env.CAP_MODEL || 'nvidia/nemotron-3.5-lightning-free'
 const SITE_NAME = 'Harbor Goods'
+const MOCK_MODE = process.env.CAP_MOCK_MODE === '1'
 
 export function getDoorOrigin(request?: Request): string {
   if (process.env.PUBLIC_URL) {
@@ -105,7 +106,127 @@ function parseModelError(err: unknown): string {
   return msg.length > 150 ? msg.slice(0, 150) + '...' : msg
 }
 
+type MockToolCall = {
+  toolName: string
+  args: Record<string, unknown>
+}
+
+function getMockResponse(message: string, tools: Record<string, unknown>): { text: string; toolCalls?: MockToolCall[] } | null {
+  const lowerMsg = message.toLowerCase()
+  
+  // Order-related questions
+  if (lowerMsg.includes('order') || lowerMsg.includes('where is my') || lowerMsg.includes('my order')) {
+    if ('get_my_orders' in tools) {
+      return { text: '', toolCalls: [{ toolName: 'get_my_orders', args: {} }] }
+    }
+    // Tool not available - this will trigger login_required from createAnswer
+    return { text: 'To view your orders, you need to sign in first.', toolCalls: [{ toolName: 'get_my_orders', args: {} }] }
+  }
+  
+  // Cart-related questions
+  if (lowerMsg.includes('cart') || lowerMsg.includes('what\'s in my')) {
+    if ('get_cart' in tools) {
+      return { text: '', toolCalls: [{ toolName: 'get_cart', args: {} }] }
+    }
+    return { text: 'To view your cart, you need to sign in first.', toolCalls: [{ toolName: 'get_cart', args: {} }] }
+  }
+  
+  // Add to cart and checkout
+  if ((lowerMsg.includes('add') && lowerMsg.includes('cart')) || lowerMsg.includes('check out') || lowerMsg.includes('checkout')) {
+    const toolCalls: MockToolCall[] = []
+    
+    // Try to extract product
+    const productMatch = lowerMsg.match(/trail runner pro|cloud stride|summit hiker|everyday trainer/i)
+    const productId = productMatch 
+      ? productMatch[0].toLowerCase().replace(/\s+/g, '-')
+      : 'trail-runner-pro'
+    
+    // Extract size if mentioned
+    const sizeMatch = lowerMsg.match(/size\s*(\d+|xs|s|m|l|xl)/i)
+    const size = sizeMatch ? sizeMatch[1].toUpperCase() : '10'
+    
+    if ('add_to_cart' in tools) {
+      toolCalls.push({ toolName: 'add_to_cart', args: { productId, size, quantity: 1 } })
+    }
+    
+    if (lowerMsg.includes('check out') || lowerMsg.includes('checkout')) {
+      if ('place_order' in tools) {
+        toolCalls.push({ toolName: 'place_order', args: {} })
+      }
+    }
+    
+    if (toolCalls.length > 0) {
+      return { text: '', toolCalls }
+    }
+    return { text: 'To add items to your cart and check out, you need to sign in first.', toolCalls: [{ toolName: 'add_to_cart', args: { productId, size } }] }
+  }
+  
+  // Product search
+  if (lowerMsg.includes('show me') || lowerMsg.includes('search') || lowerMsg.includes('find')) {
+    return { text: '', toolCalls: [{ toolName: 'search_products', args: { query: message } }] }
+  }
+  
+  // Policy questions
+  if (lowerMsg.includes('shipping') || lowerMsg.includes('return') || lowerMsg.includes('warranty') || lowerMsg.includes('faq')) {
+    const policyType = lowerMsg.includes('shipping') ? 'shipping' 
+      : lowerMsg.includes('return') ? 'returns'
+      : lowerMsg.includes('warranty') ? 'warranty'
+      : 'faq'
+    return { text: '', toolCalls: [{ toolName: 'get_policy', args: { type: policyType } }] }
+  }
+  
+  return null
+}
+
 async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
+  // In mock mode, return scripted responses
+  if (MOCK_MODE) {
+    console.log('[Harbor Goods] Mock mode enabled - using scripted responses')
+    const prompt = typeof options.prompt === 'string' ? options.prompt : ''
+    const tools = options.tools || {}
+    
+    const mockResponse = getMockResponse(prompt, tools)
+    if (mockResponse) {
+      return {
+        text: mockResponse.text,
+        toolCalls: mockResponse.toolCalls?.map(tc => ({
+          type: 'tool-call' as const,
+          toolCallId: `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          toolName: tc.toolName,
+          args: tc.args,
+        })) || [],
+        toolResults: [],
+        finishReason: 'tool-calls' as const,
+        usage: { promptTokens: 0, completionTokens: 0 },
+        warnings: [],
+        rawCall: { rawPrompt: prompt, rawSettings: {} },
+        logprobs: undefined,
+        request: {},
+        response: { id: 'mock', timestamp: new Date(), modelId: 'mock' },
+        experimental_providerMetadata: undefined,
+        steps: [],
+        responseMessages: [],
+      }
+    }
+    
+    // Default response
+    return {
+      text: 'I can help you with products, policies, orders, and cart. What would you like to know?',
+      toolCalls: [],
+      toolResults: [],
+      finishReason: 'stop' as const,
+      usage: { promptTokens: 0, completionTokens: 0 },
+      warnings: [],
+      rawCall: { rawPrompt: prompt, rawSettings: {} },
+      logprobs: undefined,
+      request: {},
+      response: { id: 'mock', timestamp: new Date(), modelId: 'mock' },
+      experimental_providerMetadata: undefined,
+      steps: [],
+      responseMessages: [],
+    }
+  }
+
   const model = await getModelForRequest()
   
   if (!model) {
@@ -142,18 +263,20 @@ CAPABILITIES:
 - Look up store policies (shipping, returns, warranty, FAQ)
 - For signed-in customers: view orders, manage cart, place orders
 
-SIGN IN:
+ACCOUNT ACCESS:
 When a customer asks about their orders, cart, or wants to perform account actions:
-- If they are not signed in, explain they need to sign in first
-- Say: "To access your account, please sign in. You can click 'Sign In with CAP' when prompted."
-- After signing in, they can view orders, see their cart, add items to cart, and place orders
+- Simply try to use the account tools (get_my_orders, get_cart, add_to_cart, place_order)
+- The system will automatically prompt them to sign in if needed
+- NEVER describe any sign-in UI, buttons, links, or instructions
+- NEVER tell users to "click" anything or navigate anywhere to sign in
+- Just attempt the action - the protocol handles authentication
 
 RULES:
 - Always include a link to the relevant page in your answer
 - When showing products, mention price, size options, and stock status
-- For account questions without a login, say the customer needs to sign in first
 - Never invent prices, stock, or order information
 - For orders requiring confirmation, explain what will happen when confirmed
+- Do NOT describe any sign-in flow or UI elements
 
 SITE: ${baseUrl}`
 
@@ -191,6 +314,93 @@ SITE: ${baseUrl}`
   }) => {
     const wantItems = input.accept?.includes('items')
     const collectedItems: CollectedItem[] = []
+
+    // In mock mode, detect account-related questions and return login_required if not signed in
+    if (MOCK_MODE) {
+      const lowerMsg = input.message.toLowerCase()
+      const needsLogin = (
+        lowerMsg.includes('order') ||
+        lowerMsg.includes('cart') ||
+        (lowerMsg.includes('add') && lowerMsg.includes('cart')) ||
+        lowerMsg.includes('checkout') ||
+        lowerMsg.includes('check out')
+      )
+      
+      if (needsLogin && !input.account) {
+        return {
+          error: {
+            code: 'login_required' as const,
+            message: 'Sign in to access your account.',
+          },
+        }
+      }
+      
+      // For signed-in users with write operations, check scope
+      const needsWrite = (
+        (lowerMsg.includes('add') && lowerMsg.includes('cart')) ||
+        lowerMsg.includes('checkout') ||
+        lowerMsg.includes('check out') ||
+        lowerMsg.includes('place') ||
+        lowerMsg.includes('buy')
+      )
+      
+      if (needsWrite && input.scope !== 'write') {
+        return {
+          error: {
+            code: 'write_required' as const,
+            message: 'Write access required to perform this action.',
+          },
+        }
+      }
+      
+      // For signed-in users, execute tools directly in mock mode
+      if (input.account) {
+        const mockTools = createTools({
+          account: input.account,
+          scope: input.scope,
+          baseUrl,
+        })
+        
+        // Handle order queries
+        if (lowerMsg.includes('order') && mockTools.get_my_orders) {
+          const orderTool = mockTools.get_my_orders as unknown as { execute: () => Promise<string> }
+          try {
+            const result = await orderTool.execute()
+            const data = JSON.parse(result)
+            if (data.orders && data.orders.length > 0) {
+              const orderList = data.orders.map((o: { id: string; status: string; total: string; date: string; items: Array<{ name: string; quantity: number; size: string }> }) => 
+                `- **${o.id}** (${o.status}, ${o.date}): ${o.items.map((i: { name: string; quantity: number; size: string }) => `${i.name} (${i.size}) x${i.quantity}`).join(', ')} - Total: ${o.total}`
+              ).join('\n')
+              return { reply: `Here are your orders:\n\n${orderList}` }
+            }
+            return { reply: data.message || 'You have no orders yet.' }
+          } catch (err) {
+            console.error('[Harbor Goods] Mock order fetch failed:', err)
+            return { reply: 'I had trouble fetching your orders. Please try again.' }
+          }
+        }
+        
+        // Handle cart queries
+        const cartTool = (mockTools as Record<string, unknown>).get_cart
+        if (lowerMsg.includes('cart') && !lowerMsg.includes('add') && cartTool) {
+          const cartToolTyped = cartTool as unknown as { execute: () => Promise<string> }
+          try {
+            const result = await cartToolTyped.execute()
+            const cart = JSON.parse(result)
+            if (cart.items && cart.items.length > 0) {
+              const itemList = cart.items.map((i: { name: string; size: string; quantity: number; price: string }) => 
+                `- ${i.name} (${i.size}) x${i.quantity} - ${i.price}`
+              ).join('\n')
+              return { reply: `Your cart:\n\n${itemList}\n\nTotal: ${cart.total}` }
+            }
+            return { reply: 'Your cart is empty.' }
+          } catch (err) {
+            console.error('[Harbor Goods] Mock cart fetch failed:', err)
+            return { reply: 'I had trouble fetching your cart. Please try again.' }
+          }
+        }
+      }
+    }
 
     const tools = createTools({
       account: input.account,
@@ -319,11 +529,11 @@ SITE: ${baseUrl}`
     },
     answer: customAnswer,
     login: async ({ username, password }) => {
+      const hashedPassword = hashPassword(password)
       const result = await query<{ id: string }>(`
         SELECT id FROM customers 
         WHERE (email = $1 OR id = $1) AND password_hash = $2
-      `, [username, hashPassword(password)])
-      
+      `, [username, hashedPassword])
       return result.rows[0]?.id || null
     },
     write: true,

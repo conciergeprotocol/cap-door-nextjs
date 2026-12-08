@@ -57,7 +57,7 @@ const accountQuestions = [
   { label: 'Add to cart', message: 'Add the Trail Runner Pro in size 10 to my cart' },
 ]
 
-const AGENT_ID = 'try-page-demo'
+const AGENT_ID = 'test-agent'
 
 function getStorageKey(): string {
   return `cap_auth_${AGENT_ID}`
@@ -172,15 +172,15 @@ export default function TryPage() {
     }
     
     try {
-      // Step 1: Get device code
+      // Step 1: Get device code (using form data as per CAP spec)
       const deviceRes = await fetch('/oauth/device', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
           'CAP-Version': '1.0',
           'CAP-From': `agent:${AGENT_ID}`,
         },
-        body: JSON.stringify({ client_id: AGENT_ID }),
+        body: `client_id=${encodeURIComponent(window.location.origin + '/test-client.json')}`,
       })
       
       if (!deviceRes.ok) {
@@ -214,15 +214,15 @@ export default function TryPage() {
         const tokenRes = await fetch('/oauth/token', {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
             'CAP-Version': '1.0',
             'CAP-From': `agent:${AGENT_ID}`,
           },
-          body: JSON.stringify({
+          body: new URLSearchParams({
             grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
             device_code,
-            client_id: AGENT_ID,
-          }),
+            client_id: window.location.origin + '/test-client.json',
+          }).toString(),
         })
         
         const tokenData = await tokenRes.json()
@@ -243,10 +243,23 @@ export default function TryPage() {
         if (tokenData.access_token) {
           popup?.close()
           
-          // Extract customer ID from token (the token IS the customer ID in this demo)
+          // Fetch user info to get the actual customer ID and name
+          let customerId = tokenData.access_token.replace(/^cap_(at_)?/, '')
+          try {
+            const userInfoRes = await fetch('/api/userinfo', {
+              headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+            })
+            if (userInfoRes.ok) {
+              const userInfo = await userInfoRes.json()
+              customerId = userInfo.name || userInfo.sub || customerId
+            }
+          } catch {
+            // Fall back to token-based ID
+          }
+          
           const newAuth: AuthState = {
             token: tokenData.access_token,
-            customerId: tokenData.access_token.replace(/^cap_/, ''),
+            customerId,
           }
           setAuth(newAuth)
           saveAuth(newAuth)
