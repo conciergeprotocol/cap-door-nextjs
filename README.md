@@ -82,7 +82,7 @@ That stops being a good idea somewhere around a hundred products, when the promp
 | `AI_GATEWAY_API_KEY` | | Local model calls. On Vercel, OIDC is used instead |
 | `CAP_MODEL` | `anthropic/claude-sonnet-4.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door retries with `google/gemini-2.5-flash` |
 | `PUBLIC_URL` | request host | Origin written into `agent.txt` |
-| `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset is open in development and hidden in production |
+| `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset leaves the demo log open |
 | `SEED_TOKEN` | | In production, `POST /api/seed` requires this value in `x-seed-token`. The first door request still seeds |
 | `CAP_DAILY_LIMIT` | `100` | Messages per caller per day |
 | `CAP_DAILY_TOKENS` | `500000` | Token cap for one answer instance |

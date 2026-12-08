@@ -1,5 +1,8 @@
+import Link from 'next/link'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
+
+const PAGE_SIZE = 25
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -15,7 +18,13 @@ type Conversation = {
   created_at: Date
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>
+}) {
+  const requested = Math.max(1, Number((await searchParams).page) || 1)
+
   try {
     await ensureSeeded()
   } catch (err) {
@@ -24,17 +33,12 @@ export default async function DashboardPage() {
 
   let conversations: Conversation[] = []
   let stats = { total: 0, authenticated: 0, withActions: 0 }
+  let page = requested
+  let pages = 1
 
   try {
-    const result = await query<Conversation>(`
-      SELECT * FROM conversations
-      ORDER BY created_at DESC
-      LIMIT 50
-    `)
-    conversations = result.rows
-
     const statsResult = await query<{ total: string; authenticated: string; with_actions: string }>(`
-      SELECT 
+      SELECT
         COUNT(*) as total,
         COUNT(customer_id) as authenticated,
         COUNT(actions) as with_actions
@@ -47,6 +51,16 @@ export default async function DashboardPage() {
         withActions: Number(statsResult.rows[0].with_actions),
       }
     }
+    pages = Math.max(1, Math.ceil(stats.total / PAGE_SIZE))
+    page = Math.min(requested, pages)
+
+    const result = await query<Conversation>(`
+      SELECT * FROM conversations
+      ORDER BY created_at DESC
+      LIMIT $1 OFFSET $2
+    `, [PAGE_SIZE, (page - 1) * PAGE_SIZE])
+    conversations = result.rows
+
   } catch (err) {
     console.error('Query error:', err)
   }
@@ -62,7 +76,7 @@ export default async function DashboardPage() {
             </p>
           </div>
           <span className="badge">
-            {process.env.DASHBOARD_PASSWORD ? 'Protected' : 'Local'}
+            {process.env.DASHBOARD_PASSWORD ? 'Protected' : 'Open'}
           </span>
         </div>
 
@@ -138,12 +152,30 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
+          {pages > 1 && (
+            <div className="flex items-center justify-between p-4 border-t text-sm">
+              <span className="text-muted">
+                Page {page} of {pages}
+              </span>
+              <div className="flex gap-4">
+                {page > 1 ? (
+                  <Link href={page === 2 ? '/dashboard' : `/dashboard?page=${page - 1}`}>Previous</Link>
+                ) : (
+                  <span className="text-muted">Previous</span>
+                )}
+                {page < pages ? (
+                  <Link href={`/dashboard?page=${page + 1}`}>Next</Link>
+                ) : (
+                  <span className="text-muted">Next</span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Info */}
         <div className="mt-8 text-sm text-muted">
           <p>
-            Recent questions sent to the door. Set DASHBOARD_PASSWORD to require a sign-in.
+            Questions sent to the door. Set DASHBOARD_PASSWORD to require a sign-in.
           </p>
         </div>
       </div>
