@@ -52,9 +52,15 @@ function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex')
 }
 
-async function getModelForRequest() {
+type ModelType = Parameters<typeof generateText>[0]['model']
+
+async function getModelForRequest(): Promise<ModelType | null> {
   if (process.env.AI_GATEWAY_API_KEY) {
-    return MODEL_NAME
+    const gateway = createOpenAI({
+      apiKey: process.env.AI_GATEWAY_API_KEY,
+      baseURL: 'https://ai-gateway.vercel.sh/v1',
+    })
+    return gateway(MODEL_NAME) as unknown as ModelType
   }
   
   let token: string | undefined
@@ -76,11 +82,11 @@ async function getModelForRequest() {
       apiKey: token,
       baseURL: 'https://ai-gateway.vercel.sh/v1',
     })
-    return gateway(MODEL_NAME)
+    return gateway(MODEL_NAME) as unknown as ModelType
   }
   
   console.warn('[Harbor Goods] No AI Gateway authentication. Set AI_GATEWAY_API_KEY for local dev.')
-  return MODEL_NAME
+  return null
 }
 
 function parseModelError(err: unknown): string {
@@ -104,10 +110,14 @@ function parseModelError(err: unknown): string {
 async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
   const model = await getModelForRequest()
   
+  if (!model) {
+    throw new Error('AI Gateway authentication required. Set AI_GATEWAY_API_KEY or deploy to Vercel.')
+  }
+  
   try {
     const result = await generateText({
       ...options,
-      model: model as unknown as Parameters<typeof generateText>[0]['model'],
+      model,
     })
     return result
   } catch (err) {
@@ -121,10 +131,7 @@ async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
 }
 
 async function initHandler(): Promise<CapHandler> {
-  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL or POSTGRES_URL is required for Harbor Goods')
-  }
+  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL || ''
 
   await ensureSeeded()
 
@@ -239,6 +246,7 @@ SITE: ${baseUrl}`
     publicUrl: process.env.PUBLIC_URL || '',
     databaseUrl,
     hint: 'Demo accounts: alex/alex or jordan/jordan',
+    allowHttpClients: !process.env.VERCEL,
   })
 }
 

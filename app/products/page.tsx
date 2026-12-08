@@ -1,6 +1,8 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
+import { products as productData } from '@/business/products'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -76,6 +78,11 @@ export default async function ProductsPage({
     { id: 'gear', name: 'Gear' },
   ]
 
+  const getProductImage = (productId: string) => {
+    const product = productData.find(p => p.id === productId)
+    return product?.imageUrl || null
+  }
+
   return (
     <div className="py-8">
       <div className="container">
@@ -120,39 +127,54 @@ export default async function ProductsPage({
               const price = Number(product.min_price || product.base_price)
               const maxPrice = Number(product.max_price || product.base_price)
               const stock = Number(product.total_stock || 0)
+              const imageUrl = getProductImage(product.id)
 
               return (
                 <Link
                   key={product.id}
                   href={`/products/${product.id}`}
-                  className="card card-hover group"
+                  className="card card-hover product-card group"
                 >
-                  <div className="aspect-square bg-gray-100 dark:bg-gray-800 rounded mb-4 flex items-center justify-center">
-                    <span className="text-4xl opacity-50">
-                      {product.category === 'footwear' && '👟'}
-                      {product.category === 'apparel' && '🧥'}
-                      {product.category === 'accessories' && '🧢'}
-                      {product.category === 'gear' && '🎒'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="font-semibold group-hover:text-gold transition-colors">
-                      {product.name}
-                    </h3>
-                    {stock > 0 ? (
-                      <span className="badge badge-green text-xs">In Stock</span>
+                  <div className="product-image-wrapper">
+                    {imageUrl ? (
+                      <Image
+                        src={imageUrl}
+                        alt={product.name}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        style={{ objectFit: 'cover' }}
+                      />
                     ) : (
-                      <span className="badge badge-red text-xs">Out of Stock</span>
+                      <div className="product-image-placeholder">
+                        <span className="text-4xl opacity-50">
+                          {product.category === 'footwear' && '👟'}
+                          {product.category === 'apparel' && '🧥'}
+                          {product.category === 'accessories' && '🧢'}
+                          {product.category === 'gear' && '🎒'}
+                        </span>
+                      </div>
                     )}
                   </div>
-                  <p className="text-sm text-muted line-clamp-2 mb-3">
-                    {product.description}
-                  </p>
-                  <div className="font-semibold">
-                    ${price.toFixed(2)}
-                    {maxPrice > price && (
-                      <span className="text-muted font-normal"> - ${maxPrice.toFixed(2)}</span>
-                    )}
+                  <div className="p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="font-semibold group-hover:text-gold transition-colors">
+                        {product.name}
+                      </h3>
+                      {stock > 0 ? (
+                        <span className="badge badge-green text-xs">In Stock</span>
+                      ) : (
+                        <span className="badge badge-red text-xs">Out of Stock</span>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted line-clamp-2 mb-3">
+                      {product.description}
+                    </p>
+                    <div className="font-semibold">
+                      ${price.toFixed(2)}
+                      {maxPrice > price && (
+                        <span className="text-muted font-normal"> - ${maxPrice.toFixed(2)}</span>
+                      )}
+                    </div>
                   </div>
                 </Link>
               )

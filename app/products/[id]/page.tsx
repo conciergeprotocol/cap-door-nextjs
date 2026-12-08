@@ -1,7 +1,9 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
+import { products as productData } from '@/business/products'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -65,6 +67,7 @@ export default async function ProductPage({
     notFound()
   }
 
+  const productInfo = productData.find(p => p.id === id)
   const minPrice = Math.min(...variants.map(v => Number(v.price)))
   const maxPrice = Math.max(...variants.map(v => Number(v.price)))
   const totalStock = variants.reduce((sum, v) => sum + v.stock, 0)
@@ -85,13 +88,49 @@ export default async function ProductPage({
 
         <div className="grid grid-2 gap-12">
           {/* Product Image */}
-          <div className="aspect-square bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center">
-            <span className="text-8xl opacity-50">
-              {product.category === 'footwear' && '👟'}
-              {product.category === 'apparel' && '🧥'}
-              {product.category === 'accessories' && '🧢'}
-              {product.category === 'gear' && '🎒'}
-            </span>
+          <div className="product-detail-image">
+            {productInfo?.imageUrl ? (
+              <>
+                <Image
+                  src={productInfo.imageUrl}
+                  alt={product.name}
+                  fill
+                  priority
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  style={{ objectFit: 'cover' }}
+                  className="rounded-lg"
+                />
+                {productInfo.imageCredit && (
+                  <div className="product-image-credit">
+                    Photo by{' '}
+                    <a 
+                      href={`https://unsplash.com/@${productInfo.imageCredit.username}?utm_source=harbor_goods&utm_medium=referral`}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      {productInfo.imageCredit.name}
+                    </a>{' '}
+                    on{' '}
+                    <a 
+                      href="https://unsplash.com/?utm_source=harbor_goods&utm_medium=referral"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Unsplash
+                    </a>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="product-image-placeholder">
+                <span className="text-8xl opacity-50">
+                  {product.category === 'footwear' && '👟'}
+                  {product.category === 'apparel' && '🧥'}
+                  {product.category === 'accessories' && '🧢'}
+                  {product.category === 'gear' && '🎒'}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Product Info */}

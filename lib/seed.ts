@@ -4,7 +4,7 @@
  * Auto-seeds the database on first run with products, customers, and sample orders.
  */
 
-import { query, initSchema, isSeeded, markSeeded } from './db'
+import { query, initSchema, isSeeded, markSeeded, getDatabaseMode } from './db'
 import { products } from '@/business/products'
 import { pages, demoCustomers, demoOrders } from '@/business/policies'
 import crypto from 'crypto'
@@ -99,10 +99,20 @@ export async function ensureSeeded(): Promise<{ seeded: boolean; message: string
       }
 
       if (orderItems.length > 0) {
-        await query(`
-          INSERT INTO orders (id, customer_id, status, total, confirmed_at)
-          VALUES ($1, $2, $3, $4, NOW() - INTERVAL '${Math.floor(Math.random() * 30)} days')
-        `, [orderId, order.customerId, order.status, total])
+        const mode = getDatabaseMode()
+        const daysAgo = Math.floor(Math.random() * 30)
+        
+        if (mode === 'postgres') {
+          await query(`
+            INSERT INTO orders (id, customer_id, status, total, confirmed_at)
+            VALUES ($1, $2, $3, $4, NOW() - INTERVAL '${daysAgo} days')
+          `, [orderId, order.customerId, order.status, total])
+        } else {
+          await query(`
+            INSERT INTO orders (id, customer_id, status, total, confirmed_at)
+            VALUES (?, ?, ?, ?, datetime('now', '-${daysAgo} days'))
+          `, [orderId, order.customerId, order.status, total])
+        }
 
         for (const oi of orderItems) {
           await query(`
