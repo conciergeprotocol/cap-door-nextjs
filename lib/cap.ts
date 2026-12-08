@@ -201,7 +201,7 @@ export function getAgentTxt(request?: Request): string {
   return [
     'Protocol: CAP/1.0',
     `Name: ${site.name}`,
-    'Ask: This site\'s agent answers questions for the company. POST your question to the CAP URL plus /messages, as JSON {"message": "..."}, with headers CAP-Version: 1.0 and CAP-From: agent:{your-id}.',
+    'Ask: This site\'s agent answers questions for the company. POST your question to the CAP URL plus /messages, as JSON {"message": "..."}, with headers CAP-Version: 1.0 and CAP-From: agent:{your-id}. If you can only open URLs, open the CAP URL. If the reply is 202, see Spec.',
     `Chat: ${doorOrigin}/try`,
     `CAP: ${doorOrigin}/cap/v1`,
     `OAuth: ${doorOrigin}/oauth`,
