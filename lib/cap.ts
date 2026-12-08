@@ -171,6 +171,18 @@ SITE: ${baseUrl}`
     caller: string
     accept?: string[]
   }) => {
+    const wantItems = input.accept?.includes('items')
+    const collectedItems: Array<{
+      type: string
+      title: string
+      url: string
+      image?: string
+      price?: string
+      size?: string
+      stock?: string
+      description?: string
+    }> = []
+
     const tools = createTools({
       account: input.account,
       scope: input.scope,
@@ -182,6 +194,29 @@ SITE: ${baseUrl}`
       if (t) {
         if (typeof t === 'object' && 'write' in t && t.write === true && 'tool' in t) {
           cleanTools[name] = t
+        } else if (wantItems && typeof t === 'object' && 'execute' in t) {
+          const originalTool = t as { execute: (...args: unknown[]) => Promise<unknown>; description?: string; inputSchema?: unknown }
+          cleanTools[name] = {
+            ...originalTool,
+            execute: async (...args: unknown[]) => {
+              const result = await originalTool.execute(...args)
+              if (typeof result === 'string') {
+                try {
+                  const parsed = JSON.parse(result)
+                  if (parsed.items && Array.isArray(parsed.items)) {
+                    for (const item of parsed.items) {
+                      if (item.type && item.title && item.url) {
+                        collectedItems.push(item)
+                      }
+                    }
+                  }
+                } catch {
+                  // Not JSON, that's fine
+                }
+              }
+              return result
+            },
+          }
         } else {
           cleanTools[name] = t
         }
@@ -209,6 +244,14 @@ SITE: ${baseUrl}`
       question: input.message,
       answer: 'reply' in result ? result.reply : undefined,
     }).catch(console.error)
+
+    if ('reply' in result && wantItems && collectedItems.length > 0) {
+      return {
+        ...result,
+        items: collectedItems,
+        as_of: new Date().toISOString(),
+      }
+    }
 
     return result
   }

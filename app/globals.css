@@ -1279,15 +1279,39 @@ button:hover,
 /* ===== Markdown Content in Chat ===== */
 .markdown-content {
   font-size: 0.875rem;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
+/* Tighter paragraph spacing */
 .markdown-content .markdown-p {
-  margin: 0 0 0.5rem 0;
+  margin: 0 0 0.5em 0;
+}
+
+.markdown-content .markdown-p:first-child {
+  margin-top: 0;
 }
 
 .markdown-content .markdown-p:last-child {
   margin-bottom: 0;
+}
+
+/* Handle loose lists (p inside li) - no extra margins */
+.markdown-content li > .markdown-p {
+  margin: 0;
+}
+
+.markdown-content li > .markdown-p:first-child {
+  margin-top: 0;
+}
+
+.markdown-content li > .markdown-p:last-child {
+  margin-bottom: 0;
+}
+
+/* Adjacent paragraphs after lists */
+.markdown-content .markdown-list + .markdown-p,
+.markdown-content .markdown-p + .markdown-list {
+  margin-top: 0.5em;
 }
 
 .markdown-content .markdown-link {
@@ -1300,18 +1324,32 @@ button:hover,
   opacity: 0.8;
 }
 
+/* Tighter list spacing */
 .markdown-content .markdown-list {
-  margin: 0.5rem 0;
+  margin: 0.5em 0;
   padding-left: 1.25rem;
   list-style: disc;
+}
+
+.markdown-content .markdown-list:first-child {
+  margin-top: 0;
+}
+
+.markdown-content .markdown-list:last-child {
+  margin-bottom: 0;
 }
 
 .markdown-content .markdown-list-ordered {
   list-style: decimal;
 }
 
+/* Tight list items - 0.25em gap */
 .markdown-content .markdown-list li {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.25em;
+}
+
+.markdown-content .markdown-list li:last-child {
+  margin-bottom: 0;
 }
 
 .markdown-content .markdown-code-inline {
@@ -2406,5 +2444,161 @@ html, body {
   .dashboard-table td {
     padding: 0.75rem;
     font-size: 0.8125rem;
+  }
+}
+
+/* ===== Modern Chat Input (ChatGPT/v0 style) ===== */
+.chat-input-area {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.compare-input-area {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.modern-input-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.modern-input-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--background);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.modern-input-container:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(223, 167, 92, 0.1);
+}
+
+.modern-input-container textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  resize: none;
+  min-height: 24px;
+  max-height: 200px;
+  padding: 0;
+  color: var(--foreground);
+}
+
+.modern-input-container textarea::placeholder {
+  color: var(--muted);
+}
+
+.modern-input-container textarea:disabled {
+  opacity: 0.6;
+}
+
+.send-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.send-btn:hover:not(:disabled) {
+  background: var(--gray-800);
+  transform: scale(1.05);
+}
+
+.send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.send-btn.stop {
+  background: #dc2626;
+}
+
+.send-btn.stop:hover {
+  background: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  .send-btn {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  
+  .send-btn:hover:not(:disabled) {
+    background: var(--gray-200);
+  }
+  
+  .send-btn.stop {
+    background: #dc2626;
+    color: white;
+  }
+}
+
+.input-helper {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Fix: Desktop chat bubble should span full width */
+.message.assistant .message-bubble {
+  max-width: 100%;
+}
+
+/* Fix: Ensure chips appear above input on mobile and desktop */
+.chat-input-area .chip-section,
+.compare-input-area .chip-section {
+  margin-bottom: 0;
+}
+
+.chat-input-area .chips,
+.compare-input-area .chips {
+  justify-content: flex-start;
+}
+
+/* Mobile adjustments for modern input */
+@media (max-width: 600px) {
+  .modern-input-container {
+    padding: 0.625rem;
+    border-radius: 20px;
+  }
+  
+  .modern-input-container textarea {
+    font-size: 16px; /* Prevent iOS zoom */
+  }
+  
+  .send-btn {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .send-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  
+  .input-helper {
+    font-size: 0.625rem;
   }
 }

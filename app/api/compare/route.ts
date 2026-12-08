@@ -7,7 +7,7 @@ import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 300
 
 const MODEL_NAME = process.env.CAP_MODEL || 'nvidia/nemotron-3.5-lightning-free'
 
