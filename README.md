@@ -2,7 +2,7 @@
 
 A [Concierge Agent Protocol](https://conciergeprotocol.org) door that answers AI agents from your website's pages. Deploy to Vercel in one click.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fconciergeprotocol%2Fcap-door-nextjs&env=AI_GATEWAY_API_KEY,SITE_NAME,SITE_URL&envDescription=AI%20Gateway%20key%20and%20site%20configuration&envLink=https%3A%2F%2Fvercel.com%2Fdocs%2Fai-gateway&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon-postgres%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fconciergeprotocol%2Fcap-door-nextjs&env=AI_GATEWAY_API_KEY,SITE_NAME,SITE_URL&envDescription=AI%20Gateway%20key%20and%20site%20configuration&envLink=https%3A%2F%2Fvercel.com%2Fdocs%2Fai-gateway&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
 ## What it does
 
@@ -38,7 +38,7 @@ The door reads your website's pages and answers questions from them. AI agents u
 | `AI_GATEWAY_API_KEY` | Yes | Vercel AI Gateway API key |
 | `SITE_NAME` | Yes | Name shown in agent.txt |
 | `SITE_URL` | Yes | URL of the site to answer for |
-| `DATABASE_URL` | Yes | Postgres connection string (auto-set by Neon integration) |
+| `DATABASE_URL` | Yes | Postgres connection string (auto-set by Neon integration, also reads `POSTGRES_URL`) |
 | `LLMS_TXT_URL` | No | URL to your llms.txt if the site has one |
 | `PUBLIC_URL` | No | Override the door's public URL if different from deployment URL |
 | `CAP_MODEL` | No | Model to use (default: `anthropic/claude-sonnet-4.5`) |

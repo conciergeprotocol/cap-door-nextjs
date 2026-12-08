@@ -43,8 +43,9 @@ async function getHandler() {
 
     const storeOptions: Record<string, unknown> = {}
     
-    if (process.env.DATABASE_URL) {
-      storeOptions.databaseUrl = process.env.DATABASE_URL
+    const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL
+    if (databaseUrl) {
+      storeOptions.databaseUrl = databaseUrl
     } else if (process.env.VERCEL) {
       console.warn('DATABASE_URL not set. Using in-memory storage (messages will be lost on restart).')
       storeOptions.store = createKvStore(memoryKv())
