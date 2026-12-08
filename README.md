@@ -55,7 +55,7 @@ All optional — the door works without any configuration.
 | `AI_GATEWAY_API_KEY` | OIDC on Vercel | Only needed for local development |
 | `LLMS_TXT_URL` | — | URL to your llms.txt if the site has one |
 | `PUBLIC_URL` | Request host | Override the door's URL in agent.txt |
-| `CAP_MODEL` | `anthropic/claude-sonnet-4.5` | Model to use |
+| `CAP_MODEL` | `nvidia/nemotron-3.5-lightning-free` | Model to use ([free-tier models](https://vercel.com/ai-gateway/models?freeTier=true)) |
 | `CAP_DAILY_TOKENS` | 500000 | Model tokens per UTC day |
 | `CAP_DAILY_LIMIT` | 50 | Messages per caller per day |
 

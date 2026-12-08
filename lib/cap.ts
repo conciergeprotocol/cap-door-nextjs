@@ -9,7 +9,7 @@ type CapHandler = Awaited<ReturnType<typeof createCapHandler>>
 let handlerPromise: Promise<CapHandler> | null = null
 let initError: Error | null = null
 
-const MODEL_NAME = process.env.CAP_MODEL || 'anthropic/claude-sonnet-4.5'
+const MODEL_NAME = process.env.CAP_MODEL || 'nvidia/nemotron-3.5-lightning-free'
 
 function getDoorOrigin(request?: Request): string {
   if (process.env.PUBLIC_URL) {
@@ -101,6 +101,27 @@ async function getModelForRequest() {
   return MODEL_NAME
 }
 
+function parseModelError(err: unknown): string {
+  if (!(err instanceof Error)) return 'Model call failed'
+  
+  const msg = err.message || ''
+  
+  if (msg.includes('Free tier') || msg.includes('do not have access to this model')) {
+    return `Model "${MODEL_NAME}" not available on free tier. Set CAP_MODEL to a free-tier model (see https://vercel.com/ai-gateway/models?freeTier=true)`
+  }
+  if (msg.includes('Invalid API key') || msg.includes('Unauthorized')) {
+    return 'AI Gateway authentication failed. Check OIDC setup or AI_GATEWAY_API_KEY.'
+  }
+  if (msg.includes('rate limit') || msg.includes('Rate limit')) {
+    return 'AI Gateway rate limit exceeded. Try again later.'
+  }
+  if (msg.includes('context_length') || msg.includes('maximum context')) {
+    return 'Input too long for model context window.'
+  }
+  
+  return msg.length > 200 ? msg.slice(0, 200) + '...' : msg
+}
+
 async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
   const model = await getModelForRequest()
   
@@ -113,11 +134,15 @@ async function generateWithOidc(options: Parameters<typeof generateText>[0]) {
     })
     return result
   } catch (err) {
+    const safeMessage = parseModelError(err)
     console.error('[CAP Door] Model call failed:', err instanceof Error ? err.message : err)
     if (err instanceof Error && err.cause) {
       console.error('[CAP Door] Cause:', err.cause)
     }
-    throw err
+    
+    const wrappedError = new Error(safeMessage)
+    wrappedError.cause = err
+    throw wrappedError
   }
 }
 
