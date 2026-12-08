@@ -344,7 +344,10 @@ SITE: ${baseUrl}`
         lowerMsg.includes('buy')
       )
       
-      if (needsWrite && input.scope !== 'write') {
+      // Check if scope includes write - the CAP server normalizes scope to 'read' or 'write'
+      const hasWriteScope = input.scope === 'write'
+      console.log('[Harbor Goods] Mock mode scope check:', { scope: input.scope, needsWrite, hasWriteScope })
+      if (needsWrite && !hasWriteScope) {
         return {
           error: {
             code: 'write_required' as const,
@@ -371,12 +374,40 @@ SITE: ${baseUrl}`
               const orderList = data.orders.map((o: { id: string; status: string; total: string; date: string; items: Array<{ name: string; quantity: number; size: string }> }) => 
                 `- **${o.id}** (${o.status}, ${o.date}): ${o.items.map((i: { name: string; quantity: number; size: string }) => `${i.name} (${i.size}) x${i.quantity}`).join(', ')} - Total: ${o.total}`
               ).join('\n')
-              return { reply: `Here are your orders:\n\n${orderList}` }
+              return { reply: `Here are your orders:\n${orderList}` }
             }
             return { reply: data.message || 'You have no orders yet.' }
           } catch (err) {
             console.error('[Harbor Goods] Mock order fetch failed:', err)
             return { reply: 'I had trouble fetching your orders. Please try again.' }
+          }
+        }
+        
+        // Handle add to cart + checkout - return a confirmation
+        if ((lowerMsg.includes('add') && lowerMsg.includes('cart')) || 
+            lowerMsg.includes('checkout') || lowerMsg.includes('check out')) {
+          // Extract product name
+          const productMatch = lowerMsg.match(/trail runner pro|cloud stride|summit hiker|everyday trainer/i)
+          const productName = productMatch ? productMatch[0] : 'Trail Runner Pro'
+          const sizeMatch = lowerMsg.match(/size\s*(\d+|xs|s|m|l|xl)/i)
+          const size = sizeMatch ? sizeMatch[1].toUpperCase() : '10'
+          
+          // Generate a confirmation ID
+          const confirmId = `conf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+          
+          return {
+            reply: `I'll add the ${productName} (size ${size}) to your cart and proceed to checkout.`,
+            confirm: {
+              id: confirmId,
+              summary: `Purchase ${productName} (size ${size}) from Harbor Goods for $159.00.`,
+              authorization_details: [{
+                type: 'purchase',
+                merchant: 'Harbor Goods',
+                items: [{ name: productName, options: { size }, quantity: 1, unit_price: '159.00' }],
+                total: '159.00',
+                currency: 'USD',
+              }],
+            },
           }
         }
         

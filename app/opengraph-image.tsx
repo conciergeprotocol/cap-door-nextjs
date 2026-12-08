@@ -92,63 +92,47 @@ export default function OGImage() {
           AI agents ask. The store answers.
         </div>
 
-        {/* Official CAP Badge */}
+        {/* Official CAP Badge - using divs since satori doesn't support svg text */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             borderRadius: '4px',
             overflow: 'hidden',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
           }}
         >
-          <svg
-            width="156"
-            height="22"
-            viewBox="0 0 156 22"
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '44px',
+              height: '22px',
+              background: '#1c1c1e',
+              fontSize: '11px',
+              fontWeight: 700,
+              color: '#dfa75c',
+            }}
           >
-            <defs>
-              <clipPath id="r">
-                <rect width="156" height="22" rx="4" />
-              </clipPath>
-            </defs>
-            <g clipPath="url(#r)">
-              <rect width="44" height="22" fill="#1c1c1e" />
-              <rect x="44" width="112" height="22" fill="#0b0b0c" />
-              <path d="M44.5 0v22" stroke="#ffffff" strokeOpacity="0.2" />
-            </g>
-            <rect
-              x="0.5"
-              y="0.5"
-              width="155"
-              height="21"
-              rx="3.5"
-              fill="none"
-              stroke="#ffffff"
-              strokeOpacity="0.2"
-            />
-            <text
-              x="22"
-              y="15"
-              fill="#dfa75c"
-              fontFamily="Verdana,DejaVu Sans,Geneva,sans-serif"
-              fontSize="11"
-              fontWeight="bold"
-              textAnchor="middle"
-            >
-              CAP
-            </text>
-            <text
-              x="100"
-              y="15"
-              fill="#d1d5db"
-              fontFamily="Verdana,DejaVu Sans,Geneva,sans-serif"
-              fontSize="11"
-              fontWeight="bold"
-              textAnchor="middle"
-            >
-              Agents welcome
-            </text>
-          </svg>
+            CAP
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '112px',
+              height: '22px',
+              background: '#0b0b0c',
+              fontSize: '11px',
+              fontWeight: 700,
+              color: '#d1d5db',
+              borderLeft: '1px solid rgba(255, 255, 255, 0.2)',
+            }}
+          >
+            Agents welcome
+          </div>
         </div>
       </div>
     ),

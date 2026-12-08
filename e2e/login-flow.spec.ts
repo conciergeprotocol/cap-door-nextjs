@@ -121,20 +121,21 @@ test.describe('CAP Sign-in Flow', () => {
       return preview && !preview.textContent?.includes('Loading');
     }, { timeout: 10000 });
     
-    // Trigger login first
+    // First, trigger login with read scope
     const textarea = page.locator('.chat-input-area textarea');
     await textarea.fill('Where is my order?');
     await page.locator('.send-btn').click();
     await page.waitForSelector('.login-card', { timeout: 30000 });
     
-    // Click sign in
+    // Click sign in - with write scope, click "Allow changes" button
     const popupPromise = page.waitForEvent('popup');
     await page.locator('.login-card .btn-gold').click();
     const popup = await popupPromise;
     await popup.waitForLoadState('domcontentloaded');
     await popup.fill('input[name="username"]', 'alex');
     await popup.fill('input[name="password"]', 'alex');
-    await popup.click('button[value="allow"]');
+    // Click "Allow changes" to grant write scope (not "Allow read only")
+    await popup.click('button[value="allow_write"]');
     try {
       await popup.waitForURL(/\/oauth\/device\/success|closed/, { timeout: 10000 });
     } catch {}
@@ -142,30 +143,43 @@ test.describe('CAP Sign-in Flow', () => {
     // Wait for signed-in state
     await page.waitForSelector('.auth-status', { timeout: 20000 });
     
-    // Clear messages and ask to add to cart + checkout
+    // Now ask to add to cart + checkout - should get confirmation card
     await page.reload();
     await page.waitForSelector('.chat-card');
-    await page.waitForSelector('.auth-status'); // Should still be signed in (session storage)
+    await page.waitForSelector('.auth-status'); // Should still be signed in
     
-    await textarea.fill('Add the Trail Runner Pro to my cart and check out');
+    const textareaReloaded = page.locator('.chat-input-area textarea');
+    await textareaReloaded.fill('Add the Trail Runner Pro to my cart and check out');
     await page.locator('.send-btn').click();
     
-    // Wait for confirmation card (or any response)
-    await page.waitForSelector('.message.assistant', { timeout: 30000 });
-    await page.waitForTimeout(1000);
+    // Wait for confirmation card to appear
+    await page.waitForSelector('.confirm-card', { timeout: 30000 });
+    await page.waitForTimeout(500);
     
+    // Take screenshot of confirmation card
+    await takeScreenshots(page, 'confirmation-card');
+    
+    // Verify confirmation card has the expected content
     const confirmCard = page.locator('.confirm-card');
-    if (await confirmCard.isVisible()) {
-      await takeScreenshots(page, 'confirmation-card');
-      
-      // Approve the confirmation
-      await page.locator('.confirm-card .btn-gold').click();
-      await page.waitForTimeout(2000);
-      
-      await takeScreenshots(page, 'order-confirmed');
-    } else {
-      await takeScreenshots(page, 'checkout-response');
+    expect(await confirmCard.count()).toBeGreaterThan(0);
+    const confirmText = await confirmCard.textContent();
+    expect(confirmText?.toLowerCase()).toContain('confirmation');
+    
+    // Click Approve - this opens a popup to the confirmation page
+    const confirmPopupPromise = page.waitForEvent('popup', { timeout: 5000 }).catch(() => null);
+    await page.locator('.confirm-card .btn-gold').click();
+    
+    // Wait a bit for the approval flow
+    await page.waitForTimeout(3000);
+    
+    // Close any popup that opened
+    const confirmPopup = await confirmPopupPromise;
+    if (confirmPopup) {
+      await confirmPopup.close();
     }
+    
+    // Take screenshot of final state (shows waiting/done state)
+    await takeScreenshots(page, 'confirmation-done');
   });
 
   test('d. Jordan cannot see alex orders', async ({ page, context }) => {

@@ -15,13 +15,17 @@ type Message = {
   confirm?: {
     authorization_details: { type: string; [key: string]: unknown }
     id: string
+    summary?: string
   }
+  confirmDone?: boolean
   loginRequired?: boolean
+  writeRequired?: boolean
 }
 
 type AuthState = {
   token: string
   customerId: string
+  scope?: string
 } | null
 
 type CompareResult = {
@@ -173,6 +177,7 @@ export default function TryPage() {
     
     try {
       // Step 1: Get device code (using form data as per CAP spec)
+      // Request 'read write' scope so we can perform actions
       const deviceRes = await fetch('/oauth/device', {
         method: 'POST',
         headers: {
@@ -180,7 +185,7 @@ export default function TryPage() {
           'CAP-Version': '1.0',
           'CAP-From': `agent:${AGENT_ID}`,
         },
-        body: `client_id=${encodeURIComponent(window.location.origin + '/test-client.json')}`,
+        body: `client_id=${encodeURIComponent(window.location.origin + '/test-client.json')}&scope=read%20write`,
       })
       
       if (!deviceRes.ok) {
@@ -260,6 +265,7 @@ export default function TryPage() {
           const newAuth: AuthState = {
             token: tokenData.access_token,
             customerId,
+            scope: tokenData.scope || 'read write',
           }
           setAuth(newAuth)
           saveAuth(newAuth)
@@ -299,49 +305,107 @@ export default function TryPage() {
   }, [])
 
   // Handle confirmation (for place_order etc.)
+  // Opens confirmation page and polls for status
   const confirmAction = useCallback(async (messageIndex: number) => {
     const msg = messages[messageIndex]
     if (!msg.confirm || !auth) return
     
+    const confirmId = msg.confirm.id
+    
+    // Open confirmation page in popup
+    const confirmUrl = `/cap/v1/confirmations/${confirmId}`
+    const popup = window.open(
+      confirmUrl,
+      'cap_confirm',
+      'width=500,height=600,scrollbars=yes'
+    )
+    
     setLoading(true)
     const startTime = Date.now()
+    const timeout = 300000 // 5 minutes
+    const pollInterval = 2000 // 2 seconds
     
     try {
-      const res = await fetch('/cap/v1/act', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'CAP-Version': '1.0',
-          'CAP-From': `agent:${AGENT_ID}`,
-          'Authorization': `Bearer ${auth.token}`,
-          'CAP-Scope': 'write',
-        },
-        body: JSON.stringify({
-          id: msg.confirm.id,
-          authorization_details: msg.confirm.authorization_details,
-        }),
-      })
-      
-      const data = await res.json()
-      
-      // Update the message to show confirmed state
-      setMessages(prev => {
-        const updated = [...prev]
-        updated[messageIndex] = {
-          ...updated[messageIndex],
-          confirm: undefined, // Remove the confirm button
+      // Poll for confirmation status
+      while (Date.now() - startTime < timeout) {
+        await new Promise(r => setTimeout(r, pollInterval))
+        
+        const statusRes = await fetch(`/cap/v1/confirmations/${confirmId}`, {
+          headers: {
+            'CAP-Version': '1.0',
+            'CAP-From': `agent:${AGENT_ID}`,
+            'Authorization': `Bearer ${auth.token}`,
+          },
+        })
+        
+        const statusData = await statusRes.json()
+        
+        if (statusData.status === 'done') {
+          popup?.close()
+          
+          // Update the message to show confirmed state
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[messageIndex] = {
+              ...updated[messageIndex],
+              confirm: undefined,
+              confirmDone: true,
+            }
+            return updated
+          })
+          
+          // Add result message
+          const resultMsg: Message = {
+            role: 'assistant',
+            content: statusData.result?.message || 'Action completed successfully!',
+            time: Date.now() - startTime,
+          }
+          setMessages(prev => [...prev, resultMsg])
+          return
         }
-        return updated
-      })
+        
+        if (statusData.status === 'denied') {
+          popup?.close()
+          
+          setMessages(prev => {
+            const updated = [...prev]
+            updated[messageIndex] = {
+              ...updated[messageIndex],
+              confirm: undefined,
+            }
+            return updated
+          })
+          
+          const deniedMsg: Message = {
+            role: 'assistant',
+            content: 'Action was denied.',
+            time: Date.now() - startTime,
+          }
+          setMessages(prev => [...prev, deniedMsg])
+          return
+        }
+        
+        // Check if popup was closed without completing
+        if (popup?.closed) {
+          const closedMsg: Message = {
+            role: 'assistant',
+            content: 'Confirmation window was closed. The action is still pending.',
+            time: Date.now() - startTime,
+          }
+          setMessages(prev => [...prev, closedMsg])
+          return
+        }
+      }
       
-      // Add result message
-      const resultMsg: Message = {
+      popup?.close()
+      const timeoutMsg: Message = {
         role: 'assistant',
-        content: data.message || data.error?.message || 'Action completed',
+        content: 'Confirmation timed out.',
         time: Date.now() - startTime,
       }
-      setMessages(prev => [...prev, resultMsg])
+      setMessages(prev => [...prev, timeoutMsg])
     } catch (err) {
+      popup?.close()
       const errorMsg: Message = {
         role: 'assistant',
         content: `Confirmation failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
@@ -400,8 +464,8 @@ export default function TryPage() {
 
       let data = await res.json()
       
-      // Handle login_required or write_required errors
-      if (data.error?.code === 'login_required' || data.error?.code === 'write_required') {
+      // Handle login_required error
+      if (data.error?.code === 'login_required') {
         const loginMessage: Message = {
           role: 'assistant',
           content: data.error.message || 'Sign in to access your account',
@@ -409,6 +473,22 @@ export default function TryPage() {
           time: Date.now() - startTime,
         }
         setMessages(prev => [...prev, loginMessage])
+        // Store the message to retry after login
+        pendingMessageRef.current = message
+        setLoading(false)
+        abortControllerRef.current = null
+        return
+      }
+      
+      // Handle write_required error (need to re-login with write scope)
+      if (data.error?.code === 'write_required') {
+        const writeMessage: Message = {
+          role: 'assistant',
+          content: data.error.message || 'This action requires write access. Please sign in again and allow changes.',
+          writeRequired: true,
+          time: Date.now() - startTime,
+        }
+        setMessages(prev => [...prev, writeMessage])
         // Store the message to retry after login
         pendingMessageRef.current = message
         setLoading(false)
@@ -435,12 +515,14 @@ export default function TryPage() {
         }
       }
       
-      // Check if this is a confirmation response
+      // Check if this is a confirmation response (CAP server returns `confirmation`, mock mode returns `confirm`)
       let confirm: Message['confirm'] = undefined
-      if (data.confirm && data.confirm.authorization_details) {
+      const confirmData = data.confirmation || data.confirm
+      if (confirmData && confirmData.authorization_details) {
         confirm = {
-          authorization_details: data.confirm.authorization_details,
-          id: data.confirm.id || data.id,
+          authorization_details: confirmData.authorization_details,
+          id: confirmData.id || data.id,
+          summary: confirmData.summary,
         }
       }
       
@@ -607,26 +689,52 @@ export default function TryPage() {
                                       <p className="login-hint">Demo accounts: alex/alex or jordan/jordan</p>
                                     </div>
                                   )}
+                                  {msg.writeRequired && (
+                                    <div className="login-card write-required">
+                                      <div className="login-card-header">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                        </svg>
+                                        <span>Allow changes</span>
+                                      </div>
+                                      <p>Allow Harbor Goods to act for you. Sign in again to grant write access.</p>
+                                      <button 
+                                        onClick={() => {
+                                          // Log out first to force re-auth with write scope
+                                          logout()
+                                          setTimeout(() => startDeviceLogin(pendingMessageRef.current || undefined), 100)
+                                        }}
+                                        disabled={loginInProgress}
+                                        className="btn btn-gold"
+                                      >
+                                        {loginInProgress ? 'Signing in...' : 'Allow Changes'}
+                                      </button>
+                                      <p className="login-hint">Demo accounts: alex/alex or jordan/jordan</p>
+                                    </div>
+                                  )}
                                   {msg.confirm && (
                                     <div className="confirm-card">
                                       <div className="confirm-card-header">
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                           <path d="M9 12l2 2 4-4"/>
-                                          <circle cx="12" cy="12" r="10"/>
                                         </svg>
                                         <span>Confirmation Required</span>
                                       </div>
-                                      <p>This action requires your confirmation:</p>
-                                      <pre className="confirm-details">
-                                        {JSON.stringify(msg.confirm.authorization_details, null, 2)}
-                                      </pre>
+                                      {msg.confirm.summary ? (
+                                        <p className="confirm-summary">{msg.confirm.summary}</p>
+                                      ) : (
+                                        <pre className="confirm-details">
+                                          {JSON.stringify(msg.confirm.authorization_details, null, 2)}
+                                        </pre>
+                                      )}
                                       <div className="confirm-actions">
                                         <button 
                                           onClick={() => confirmAction(i)}
                                           disabled={loading}
                                           className="btn btn-gold"
                                         >
-                                          Confirm
+                                          {loading ? 'Waiting for approval...' : 'Approve'}
                                         </button>
                                         <button 
                                           onClick={() => {
@@ -637,9 +745,21 @@ export default function TryPage() {
                                             })
                                           }}
                                           className="btn btn-secondary"
+                                          disabled={loading}
                                         >
-                                          Cancel
+                                          Deny
                                         </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                  {msg.confirmDone && (
+                                    <div className="confirm-card done">
+                                      <div className="confirm-card-header">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                          <path d="M9 12l2 2 4-4"/>
+                                          <circle cx="12" cy="12" r="10"/>
+                                        </svg>
+                                        <span>Action Completed</span>
                                       </div>
                                     </div>
                                   )}
