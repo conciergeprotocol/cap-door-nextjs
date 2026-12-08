@@ -3,7 +3,8 @@
  * 
  * Edit this file to customize your store's products.
  * Each product has variants with sizes and stock.
- * Images from Unsplash with photographer credits.
+ * Images from Unsplash with photographer credits - all lifestyle/contextual
+ * images showing outdoor activities without recognizable brand logos.
  */
 
 export type Product = {
@@ -29,6 +30,7 @@ export type Variant = {
 export const heroImage = {
   url: 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=1600&q=80&auto=format&fit=crop',
   credit: { name: 'Toomas Tartes', username: 'toomastartes' },
+  description: 'Hikers with backpacks climbing rocky mountain trail in misty conditions',
 }
 
 export const products: Product[] = [
@@ -39,8 +41,8 @@ export const products: Product[] = [
     description: 'Lightweight trail running shoe with aggressive grip. Breathable mesh upper, EVA midsole, and Vibram outsole.',
     category: 'footwear',
     basePrice: 139.00,
-    imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Domino', username: 'dominostudio' },
+    imageUrl: 'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Fitsum Admasu', username: 'fitsumtip' },
     variants: [
       { size: '8', price: 139.00, stock: 5 },
       { size: '9', price: 139.00, stock: 8 },
@@ -55,8 +57,8 @@ export const products: Product[] = [
     description: 'All-day comfort walking shoe with cloud-like cushioning. Perfect for travel and long days on your feet.',
     category: 'footwear',
     basePrice: 119.00,
-    imageUrl: 'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Lefteris kallergis', username: 'lefterisk' },
+    imageUrl: 'https://images.unsplash.com/photo-1486218119243-13883505764c?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Andrew Tanglao', username: 'andrewtanglao' },
     variants: [
       { size: '7', price: 119.00, stock: 4 },
       { size: '8', price: 119.00, stock: 10 },
@@ -87,8 +89,8 @@ export const products: Product[] = [
     description: 'Versatile training shoe for gym and casual wear. Lightweight with responsive cushioning.',
     category: 'footwear',
     basePrice: 89.00,
-    imageUrl: 'https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Irene Kredenets', username: 'ikredenets' },
+    imageUrl: 'https://images.unsplash.com/photo-1464746133101-a2c3f88e0dd9?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Denys Nevozhai', username: 'dnevozhai' },
     variants: [
       { size: '8', price: 89.00, stock: 20 },
       { size: '9', price: 89.00, stock: 25 },
@@ -105,8 +107,8 @@ export const products: Product[] = [
     description: 'Soft merino wool base layer. Temperature regulating, moisture-wicking, and odor-resistant.',
     category: 'apparel',
     basePrice: 79.00,
-    imageUrl: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'anomaly', username: 'anomaly' },
+    imageUrl: 'https://images.unsplash.com/photo-1445384763658-0400939829cd?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Christopher Campbell', username: 'chrisjoelcampbell' },
     variants: [
       { size: 'S', price: 79.00, stock: 10 },
       { size: 'M', price: 79.00, stock: 15 },
@@ -120,8 +122,8 @@ export const products: Product[] = [
     description: 'Packable waterproof jacket. Fully seam-sealed, breathable membrane, weighs just 8oz.',
     category: 'apparel',
     basePrice: 149.00,
-    imageUrl: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Tobias Tullius', username: 'tobiastu' },
+    imageUrl: 'https://images.unsplash.com/photo-1428592953211-077101b2021b?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Reza Hasannia', username: 'rezahasannia' },
     variants: [
       { size: 'S', price: 149.00, stock: 6 },
       { size: 'M', price: 149.00, stock: 10 },
@@ -151,8 +153,8 @@ export const products: Product[] = [
     description: '800-fill down vest. Lightweight, compressible, and warm. Perfect layering piece.',
     category: 'apparel',
     basePrice: 129.00,
-    imageUrl: 'https://images.unsplash.com/photo-1495121605193-b116b5b9c5fe?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Mnz', username: 'mnzoutfits' },
+    imageUrl: 'https://images.unsplash.com/photo-1526772662000-3f88f10405ff?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Joshua Earle', username: 'joshuaearle' },
     variants: [
       { size: 'S', price: 129.00, stock: 5 },
       { size: 'M', price: 129.00, stock: 9 },
@@ -180,8 +182,8 @@ export const products: Product[] = [
     description: 'Cushioned merino wool socks. Reinforced heel and toe, seamless construction.',
     category: 'accessories',
     basePrice: 24.00,
-    imageUrl: 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Gabrielle Henderson', username: 'gabriellehenderson' },
+    imageUrl: 'https://images.unsplash.com/photo-1486915309851-b0cc1f8a0084?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Toa Heftiba', username: 'heftiba' },
     variants: [
       { size: 'S (6-8)', price: 24.00, stock: 30 },
       { size: 'M (8-10)', price: 24.00, stock: 40 },
@@ -194,8 +196,8 @@ export const products: Product[] = [
     description: 'Running belt with two 10oz bottles. Secure phone pocket, reflective trim, bounce-free fit.',
     category: 'accessories',
     basePrice: 45.00,
-    imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Malik Skydsgaard', username: 'malikskyds' },
+    imageUrl: 'https://images.unsplash.com/photo-1502904550040-7534597429ae?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Steven Lelham', username: 'slelham' },
     variants: [
       { size: 'S/M (28-34")', price: 45.00, stock: 12 },
       { size: 'L/XL (34-40")', price: 45.00, stock: 10 },
@@ -209,8 +211,8 @@ export const products: Product[] = [
     description: 'Versatile daypack for hiking and travel. Hydration compatible, rain cover included, ventilated back panel.',
     category: 'gear',
     basePrice: 89.00,
-    imageUrl: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Scott Goodwill', username: 'sgoodgood' },
+    imageUrl: 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Holly Mandarich', username: 'hollymandarich' },
     variants: [
       { size: 'One Size', price: 89.00, stock: 15 },
     ],
@@ -221,8 +223,8 @@ export const products: Product[] = [
     description: 'Ultralight carbon fiber poles. Collapsible to 15", cork grips, interchangeable baskets.',
     category: 'gear',
     basePrice: 129.00,
-    imageUrl: 'https://images.unsplash.com/photo-1551632436-cbf8dd35adfa?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Martin Jernberg', username: 'martinjernberg' },
+    imageUrl: 'https://images.unsplash.com/photo-1476611338391-6f395a0ebc7b?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Jens Kreuter', username: 'jenskreuter' },
     variants: [
       { size: 'Pair', price: 129.00, stock: 8 },
     ],
@@ -233,8 +235,8 @@ export const products: Product[] = [
     description: '500 lumen rechargeable headlamp. Red night mode, 40hr runtime, IPX7 waterproof.',
     category: 'gear',
     basePrice: 59.00,
-    imageUrl: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=800&q=80&auto=format&fit=crop',
-    imageCredit: { name: 'Scott Goodwill', username: 'sgoodgood' },
+    imageUrl: 'https://images.unsplash.com/photo-1517824806704-9040b037703b?w=800&q=80&auto=format&fit=crop',
+    imageCredit: { name: 'Patrick Hendry', username: 'worldsbetweenlines' },
     variants: [
       { size: 'One Size', price: 59.00, stock: 20 },
     ],
