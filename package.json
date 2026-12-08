@@ -10,8 +10,10 @@
     "check": "cap-check http://127.0.0.1:3000"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.130",
     "@conciergeprotocol/agent": "^0.3.0",
     "@conciergeprotocol/server": "^0.7.0",
+    "@vercel/oidc": "^5.0.2",
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
