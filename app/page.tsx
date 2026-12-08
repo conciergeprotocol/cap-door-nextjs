@@ -109,7 +109,7 @@ export default async function Home() {
         <div className="container">
           <div className="flex justify-between items-center mb-8">
             <h2 className="text-2xl font-semibold">Featured Gear</h2>
-            <Link href="/products" className="text-gold hover:underline">
+            <Link href="/products" className="text-gold hover:opacity-80">
               View all →
             </Link>
           </div>
