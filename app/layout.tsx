@@ -13,25 +13,53 @@ export const viewport: Viewport = {
   ],
 }
 
+function getBaseUrl(): string {
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`
+  }
+  return 'http://localhost:3000'
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers()
   const host = headersList.get('host') || 'localhost:3000'
   const proto = headersList.get('x-forwarded-proto') || 'https'
-  const baseUrl = `${proto}://${host}`
+  const requestUrl = `${proto}://${host}`
+  const baseUrl = getBaseUrl()
 
   return {
+    metadataBase: new URL(baseUrl),
     title: {
       default: 'Harbor Goods - Outdoor Gear',
-      template: '%s | Harbor Goods',
+      template: '%s · Harbor Goods',
     },
     description: 'Quality outdoor gear with a CAP door. Ask our AI concierge, sign in to manage orders, and shop with confidence.',
-    metadataBase: new URL(baseUrl),
+    keywords: ['outdoor gear', 'hiking', 'camping', 'CAP', 'AI shopping', 'Harbor Goods'],
+    authors: [{ name: 'Harbor Goods' }],
+    creator: 'Harbor Goods',
+    publisher: 'Harbor Goods',
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
+    },
+    alternates: {
+      canonical: requestUrl,
+    },
     openGraph: {
       title: 'Harbor Goods',
       description: 'Quality outdoor gear with a CAP door. Ask our AI concierge about products, policies, and orders.',
       url: baseUrl,
       siteName: 'Harbor Goods',
-      images: [{ url: '/og-image.png', width: 1200, height: 630 }],
       locale: 'en_US',
       type: 'website',
     },
@@ -39,10 +67,13 @@ export async function generateMetadata(): Promise<Metadata> {
       card: 'summary_large_image',
       title: 'Harbor Goods',
       description: 'Quality outdoor gear with a CAP door.',
-      images: ['/og-image.png'],
     },
     icons: {
-      icon: '/favicon.ico',
+      icon: [
+        { url: '/icon.svg', type: 'image/svg+xml' },
+        { url: '/icon', type: 'image/png', sizes: '32x32' },
+      ],
+      apple: '/apple-icon',
     },
     other: {
       Link: `<${baseUrl}/agent.txt>; rel="agent"`,

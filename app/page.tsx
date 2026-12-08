@@ -11,8 +11,27 @@ export default async function Home() {
 
   const featuredProducts = products.slice(0, 4)
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Harbor Goods',
+    description: 'Quality outdoor gear with a CAP door. Ask our AI concierge about products, policies, and orders.',
+    url: baseUrl,
+    logo: `${baseUrl}/icon`,
+    sameAs: [],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer service',
+      url: `${baseUrl}/try`,
+    },
+  }
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Hero Section with Background Image */}
       <section className="hero-section">
         <div className="hero-image">

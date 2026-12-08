@@ -58,6 +58,13 @@ type Order = {
   items: Array<{ product_name: string; size: string; quantity: number; price: string }>
 }
 
+type OrderItem = {
+  product_name: string
+  size: string
+  quantity: number
+  price: string
+}
+
 export function createTools(ctx: ToolContext) {
   const baseUrl = ctx.baseUrl
 
@@ -196,35 +203,49 @@ export function createTools(ctx: ToolContext) {
       description: 'Get the signed-in customer\'s order history.',
       inputSchema: z.object({}),
       execute: async () => {
-        const result = await query<Order & { items: string }>(`
-          SELECT o.id, o.status, o.total, o.created_at,
-            json_agg(json_build_object(
-              'product_name', oi.product_name,
-              'size', oi.size,
-              'quantity', oi.quantity,
-              'price', oi.price
-            )) as items
-          FROM orders o
-          JOIN order_items oi ON oi.order_id = o.id
-          WHERE o.customer_id = $1
-          GROUP BY o.id
-          ORDER BY o.created_at DESC
+        const ordersResult = await query<Order>(`
+          SELECT id, status, total, created_at
+          FROM orders
+          WHERE customer_id = $1
+          ORDER BY created_at DESC
           LIMIT 10
         `, [ctx.account])
 
-        if (result.rows.length === 0) {
-          return 'No orders found.'
+        if (ordersResult.rows.length === 0) {
+          return JSON.stringify({ orders: [], message: 'No orders found.' })
         }
 
-        const orders = result.rows.map(o => ({
-          orderId: o.id,
+        const orderIds = ordersResult.rows.map(o => o.id)
+        const placeholders = orderIds.map((_, i) => `$${i + 1}`).join(',')
+        
+        const itemsResult = await query<OrderItem & { order_id: string }>(`
+          SELECT order_id, product_name, size, quantity, price
+          FROM order_items
+          WHERE order_id IN (${placeholders})
+        `, orderIds)
+
+        const itemsByOrder: Record<string, Array<{ name: string; size: string; quantity: number; price: string }>> = {}
+        for (const item of itemsResult.rows) {
+          if (!itemsByOrder[item.order_id]) {
+            itemsByOrder[item.order_id] = []
+          }
+          itemsByOrder[item.order_id].push({
+            name: item.product_name,
+            size: item.size,
+            quantity: item.quantity,
+            price: `$${Number(item.price).toFixed(2)}`,
+          })
+        }
+
+        const orders = ordersResult.rows.map(o => ({
+          id: o.id,
           status: o.status,
           total: `$${Number(o.total).toFixed(2)}`,
           date: new Date(o.created_at).toLocaleDateString(),
-          items: typeof o.items === 'string' ? JSON.parse(o.items) : o.items,
+          items: itemsByOrder[o.id] || [],
         }))
 
-        return JSON.stringify(orders, null, 2)
+        return JSON.stringify({ orders })
       },
     }) : undefined,
 

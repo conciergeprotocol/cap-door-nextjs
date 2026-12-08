@@ -695,7 +695,6 @@ button:hover,
 
 /* Chat Messages */
 .chat-messages {
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   height: 360px;
   overflow-y: auto;
@@ -769,6 +768,145 @@ button:hover,
   font-size: 0.625rem;
   opacity: 0.6;
   margin-top: 0.25rem;
+}
+
+/* Login Card */
+.login-card {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: var(--gray-100);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+@media (prefers-color-scheme: dark) {
+  .login-card {
+    background: rgba(38, 38, 38, 0.5);
+  }
+}
+
+.login-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: var(--gold);
+}
+
+.login-card p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+.login-card .btn {
+  margin-bottom: 0.5rem;
+}
+
+.login-hint {
+  font-size: 0.75rem !important;
+  opacity: 0.7;
+  margin-bottom: 0 !important;
+}
+
+/* Confirm Card */
+.confirm-card {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: rgba(223, 167, 92, 0.1);
+  border-radius: 8px;
+  border: 1px solid var(--gold);
+}
+
+.confirm-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: var(--gold);
+}
+
+.confirm-card p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+.confirm-details {
+  font-size: 0.75rem;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 0.75rem;
+  border-radius: 4px;
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .confirm-details {
+    background: rgba(0, 0, 0, 0.3);
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Auth Status */
+.auth-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  background: rgba(223, 167, 92, 0.1);
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.auth-status-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--foreground);
+}
+
+.auth-status-info svg {
+  color: var(--gold);
+}
+
+.auth-logout-btn {
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.auth-logout-btn:hover {
+  background: rgba(0, 0, 0, 0.1);
+  color: var(--foreground);
+}
+
+/* Account chips */
+.chip-divider {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin: 0 0.25rem;
+}
+
+.chip-account {
+  background: rgba(223, 167, 92, 0.15) !important;
+  border-color: var(--gold) !important;
+}
+
+.chip-account:hover:not(:disabled) {
+  background: rgba(223, 167, 92, 0.25) !important;
 }
 
 .typing-indicator {
@@ -1311,11 +1449,12 @@ button:hover,
 .markdown-content {
   font-size: 0.875rem;
   line-height: 1.5;
+  white-space: normal;
 }
 
-/* Tighter paragraph spacing */
+/* Paragraph spacing - 6px gap to lists */
 .markdown-content .markdown-p {
-  margin: 0 0 0.5em 0;
+  margin: 0 0 6px 0;
 }
 
 .markdown-content .markdown-p:first-child {
@@ -1331,20 +1470,6 @@ button:hover,
   margin: 0;
 }
 
-.markdown-content li > .markdown-p:first-child {
-  margin-top: 0;
-}
-
-.markdown-content li > .markdown-p:last-child {
-  margin-bottom: 0;
-}
-
-/* Adjacent paragraphs after lists */
-.markdown-content .markdown-list + .markdown-p,
-.markdown-content .markdown-p + .markdown-list {
-  margin-top: 0.5em;
-}
-
 .markdown-content .markdown-link {
   color: var(--gold);
   text-decoration: none;
@@ -1355,28 +1480,19 @@ button:hover,
   opacity: 0.8;
 }
 
-/* Tighter list spacing */
+/* List spacing - 6px from paragraph, 2px between items */
 .markdown-content .markdown-list {
-  margin: 0.5em 0;
+  margin: 0;
   padding-left: 1.25rem;
   list-style: disc;
-}
-
-.markdown-content .markdown-list:first-child {
-  margin-top: 0;
-}
-
-.markdown-content .markdown-list:last-child {
-  margin-bottom: 0;
 }
 
 .markdown-content .markdown-list-ordered {
   list-style: decimal;
 }
 
-/* Tight list items - 0.25em gap */
 .markdown-content .markdown-list li {
-  margin-bottom: 0.25em;
+  margin-bottom: 2px;
 }
 
 .markdown-content .markdown-list li:last-child {
