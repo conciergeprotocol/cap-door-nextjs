@@ -1,6 +1,6 @@
 # CAP door template
 
-A Next.js store with a [Concierge Agent Protocol](https://conciergeprotocol.org) door. Postgres holds the catalog, the customers, and the orders. Nothing here depends on a CMS.
+A Next.js store with a [Concierge Agent Protocol](https://conciergeprotocol.org) door. Postgres holds the catalog, the customers, and the orders.
 
 Harbor Goods is the sample company. The protocol wiring is in `lib/cap.ts`. The company is in `business/`.
 
