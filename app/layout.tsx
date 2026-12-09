@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
+import { doorOrigin } from '@/lib/cap'
 import { Header } from '@/components/Header'
 import { Footer } from '@/components/Footer'
 import './globals.css'
@@ -13,18 +14,8 @@ export const viewport: Viewport = {
   ],
 }
 
-function getBaseUrl(): string {
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`
-  }
-  return 'http://localhost:3000'
-}
-
 export async function generateMetadata(): Promise<Metadata> {
-  const baseUrl = getBaseUrl()
+  const baseUrl = await doorOrigin()
 
   return {
     metadataBase: new URL(baseUrl),

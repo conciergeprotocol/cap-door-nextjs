@@ -1,11 +1,8 @@
 import { MetadataRoute } from 'next'
+import { doorOrigin } from '@/lib/cap'
 
-export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL 
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : process.env.VERCEL_URL 
-      ? `https://${process.env.VERCEL_URL}`
-      : 'http://localhost:3000'
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const baseUrl = await doorOrigin()
 
   return {
     rules: [

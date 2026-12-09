@@ -1,0 +1,13 @@
+[build]
+  command = "bun run build"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# The messages route waits for the model and then responds. Ending the function
+# sooner would leave a 202 stuck on "working".
+[functions]
+  timeout = 60
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

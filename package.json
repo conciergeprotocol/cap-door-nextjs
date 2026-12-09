@@ -11,9 +11,12 @@
     "flow": "node scripts/door-flow.mjs"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.118",
+    "@ai-sdk/google": "^4.0.136",
     "@ai-sdk/openai": "^4.0.130",
     "@conciergeprotocol/agent": "^0.3.0",
     "@conciergeprotocol/server": "^0.7.0",
+    "@netlify/database": "^2.0.4",
     "@vercel/oidc": "^5.0.2",
     "ai": "^7.0.154",
     "next": "^15.0.0",
@@ -25,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@netlify/plugin-nextjs": "^5.16.11",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.0",
     "@types/react": "^19.0.0",

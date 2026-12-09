@@ -1,16 +1,13 @@
 import { MetadataRoute } from 'next'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
+import { doorOrigin } from '@/lib/cap'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL 
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : process.env.VERCEL_URL 
-      ? `https://${process.env.VERCEL_URL}`
-      : 'http://localhost:3000'
+  const baseUrl = await doorOrigin()
 
   await ensureSeeded()
 

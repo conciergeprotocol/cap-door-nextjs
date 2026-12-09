@@ -5,6 +5,7 @@ import { Metadata } from 'next'
 import { query } from '@/lib/db'
 import { ensureSeeded } from '@/lib/seed'
 import { products as productData } from '@/business/products'
+import { doorOrigin } from '@/lib/cap'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -138,11 +139,7 @@ export default async function ProductPage({
   const totalStock = variants.reduce((sum, v) => sum + v.stock, 0)
   const exampleQuestions = getExampleQuestions(product, variants)
 
-  const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL 
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : process.env.VERCEL_URL 
-      ? `https://${process.env.VERCEL_URL}`
-      : 'http://localhost:3000'
+  const baseUrl = await doorOrigin()
 
   const jsonLd = {
     '@context': 'https://schema.org',
