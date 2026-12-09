@@ -15,7 +15,7 @@ import { verifyPassword } from './passwords'
 
 type CapHandler = Awaited<ReturnType<typeof createCapHandler>>
 
-const DEFAULT_MODEL = 'anthropic/claude-sonnet-4.5'
+const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5'
 const FREE_TIER_MODEL = 'google/gemini-2.5-flash'
 
 let handlerPromise: Promise<CapHandler> | null = null
@@ -226,7 +226,14 @@ async function getHandler(): Promise<CapHandler> {
 export async function handleCapRequest(request: Request): Promise<Response> {
   try {
     const handler = await getHandler()
-    return handler.handle(request)
+    const response = await handler.handle(request)
+    const headers = new Headers(response.headers)
+    headers.set('x-cap-model', modelName)
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Internal server error'
     console.error(`[${site.name}] Request failed:`, message)

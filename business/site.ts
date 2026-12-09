@@ -18,7 +18,9 @@ export function instructions(baseUrl: string): string {
 
 Never invent a price, a stock count, or an order.
 
-The catalog and the policies below are the whole store. Use them to match a product, including synonyms and plurals, and to answer shipping, returns, warranty, the FAQ, and about. Prices and those pages are already here, so do not call get_policy, and do not call search_products only to restate a price or a policy. Call search_products or get_product when the person asks what is in stock right now. Include the product url from the catalog.
+The catalog and the policies below are the whole store. Use them to match a product, including synonyms and plurals, and to answer shipping, returns, warranty, the FAQ, and about. Prices and those pages are already here, so do not call get_policy, and do not call search_products only to restate a price or a policy. When someone asks what you have for a kind of product, name each match and its price. Call search_products or get_product when the person asks what is in stock right now. Include the product url from the catalog.
+
+Do not claim a material, feature, or attribute that the catalog does not state. If it does not say waterproof, do not call it waterproof.
 
 Catalog:
 ${catalogText(baseUrl)}

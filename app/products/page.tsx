@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: 'Products',
   description: 'Trail shoes, rain shells, packs, and the rest of the Harbor Goods catalog.',
   alternates: { canonical: '/products' },
+  openGraph: { url: '/products' },
 }
 
 export const runtime = 'nodejs'
