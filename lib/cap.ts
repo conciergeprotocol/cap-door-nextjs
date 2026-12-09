@@ -5,8 +5,10 @@
 
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogle } from '@ai-sdk/google'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { generateText, gateway } from 'ai'
 import { headers } from 'next/headers'
+import { after } from 'next/server'
 import { createAnswer } from '@conciergeprotocol/agent'
 import { createCapHandler } from '@conciergeprotocol/server'
 import { threadKind } from '@/business/intent'
@@ -99,12 +101,12 @@ function netlifyLanguageModel(id: string) {
   if (name.startsWith('gemini')) {
     return createGoogle({
       apiKey: process.env.GEMINI_API_KEY || process.env.NETLIFY_AI_GATEWAY_KEY,
-      baseURL: process.env.GOOGLE_GEMINI_BASE_URL,
+      baseURL: process.env.GOOGLE_GEMINI_BASE_URL || (process.env.NETLIFY ? process.env.NETLIFY_AI_GATEWAY_URL : undefined),
     })(name)
   }
   return createAnthropic({
     apiKey: process.env.ANTHROPIC_API_KEY || process.env.NETLIFY_AI_GATEWAY_KEY,
-    baseURL: process.env.ANTHROPIC_BASE_URL,
+    baseURL: process.env.ANTHROPIC_BASE_URL || (process.env.NETLIFY ? process.env.NETLIFY_AI_GATEWAY_URL : undefined),
   })(name)
 }
 
@@ -129,12 +131,23 @@ let nextFreeAt = 0
 
 function paceFreeTier(): Promise<void> {
   const ticket = paceTail.then(async () => {
-    const wait = Math.max(0, nextFreeAt - Date.now())
+    const wait = Math.min(Math.max(0, nextFreeAt - Date.now()), Math.max(0, netlifyRoom() - 8_000))
     nextFreeAt = Date.now() + wait + FREE_TIER_GAP_MS
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   })
   paceTail = ticket.then(() => undefined, () => undefined)
   return ticket
+}
+
+// Netlify kills a function at 60s. Stay under that so the answer is in the
+// response instead of a 202 whose work dies with the invocation.
+const NETLIFY_BUDGET_MS = 45_000
+const requestStarted = new AsyncLocalStorage<number>()
+
+function netlifyRoom(): number {
+  if (!process.env.NETLIFY) return Number.POSITIVE_INFINITY
+  const start = requestStarted.getStore() ?? Date.now()
+  return Math.max(0, start + NETLIFY_BUDGET_MS - Date.now())
 }
 
 function rateLimitDelay(err: unknown): number | null {
@@ -143,11 +156,30 @@ function rateLimitDelay(err: unknown): number | null {
   if (name !== 'GatewayRateLimitError' && !/rate limit exceeded/i.test(message)) return null
   const match = message.match(/retry after (\d+)/i)
   const seconds = match ? Number(match[1]) : 60
-  return Math.min(Math.max(seconds, 1), 70) * 1000
+  const asked = Math.min(Math.max(seconds, 1), 70) * 1000
+  if (!process.env.NETLIFY) return asked
+  const room = netlifyRoom() - 8_000
+  if (room < 1_000) return 0
+  return Math.min(asked, room)
+}
+
+function trackBackground(work: Promise<unknown>): Promise<unknown> {
+  if (!process.env.NETLIFY) return work
+  try {
+    after(async () => { await work })
+  } catch {
+    // after() is only available inside a request. The answer is still awaited.
+  }
+  return work
 }
 
 async function generate(options: Parameters<typeof generateText>[0]) {
-  const run = (name: string) => generateText({ ...options, model: languageModel(name), maxRetries: 0 })
+  const run = (name: string) => trackBackground(generateText({
+    ...options,
+    model: languageModel(name),
+    maxRetries: 0,
+    ...(process.env.NETLIFY ? { maxOutputTokens: 600 } : {}),
+  }))
   const once = async (name: string) => {
     if (name === FREE_TIER_MODEL) await paceFreeTier()
     return run(name)
@@ -169,6 +201,9 @@ async function generate(options: Parameters<typeof generateText>[0]) {
     if (delay === null) {
       console.error(`[${site.name}] Model error (${modelName}):`, err instanceof Error ? err.message : err)
       throw err
+    }
+    if (delay === 0) {
+      return { text: 'The door is busy right now. Ask again in a minute.' } as Awaited<ReturnType<typeof generateText>>
     }
     console.warn(`[${site.name}] ${modelName} is rate limited. Waiting ${Math.round(delay / 1000)}s.`)
     await new Promise((resolve) => setTimeout(resolve, delay))
@@ -195,17 +230,12 @@ async function initHandler(): Promise<CapHandler> {
   const postgresUrl = databaseUrl()
 
   await ensureSeeded()
-  const baseUrl = envOrigin()
 
   return createCapHandler({
-    // Finish the answer in this response. A 202 leaves work running after the
-    // response, and Netlify ends the function then, so the poll stays "working".
-    waitMs: process.env.NETLIFY ? 55_000 : 240_000,
-    agent: {
-      name: site.name,
-      chat: `${baseUrl}/try`,
-      oauth: `${baseUrl}/oauth`,
-    },
+    // Finish in this response. On Netlify the platform ends the function at
+    // 60s, so a later 202 would leave the poll on "working".
+    waitMs: process.env.NETLIFY ? 48_000 : 240_000,
+    agent: { name: site.name },
     answer: async (input) => {
       const kind = threadKind(input.message, input.history)
       if (kind !== 'public' && !input.account) {
@@ -299,6 +329,10 @@ async function getHandler(): Promise<CapHandler> {
 }
 
 export async function handleCapRequest(request: Request): Promise<Response> {
+  return requestStarted.run(Date.now(), () => handleCapRequestNow(request))
+}
+
+async function handleCapRequestNow(request: Request): Promise<Response> {
   try {
     const handler = await getHandler()
     const response = await handler.handle(request)
