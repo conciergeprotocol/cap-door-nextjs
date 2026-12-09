@@ -16,6 +16,7 @@ import { instructions, site } from '@/business/site'
 import { createTools, executeOrder, logConversation, type CatalogItem } from '@/business/tools'
 import { ensureSeeded } from './seed'
 import { databaseUrl, query } from './db'
+import { modelSetupReply, versionedBase } from './netlify-gateway'
 import { verifyPassword } from './passwords'
 
 type CapHandler = Awaited<ReturnType<typeof createCapHandler>>
@@ -101,12 +102,18 @@ function netlifyLanguageModel(id: string) {
   if (name.startsWith('gemini')) {
     return createGoogle({
       apiKey: process.env.GEMINI_API_KEY || process.env.NETLIFY_AI_GATEWAY_KEY,
-      baseURL: process.env.GOOGLE_GEMINI_BASE_URL || (process.env.NETLIFY ? process.env.NETLIFY_AI_GATEWAY_URL : undefined),
+      baseURL: versionedBase(
+        process.env.GOOGLE_GEMINI_BASE_URL || (process.env.NETLIFY ? process.env.NETLIFY_AI_GATEWAY_URL : undefined),
+        'v1beta',
+      ),
     })(name)
   }
   return createAnthropic({
     apiKey: process.env.ANTHROPIC_API_KEY || process.env.NETLIFY_AI_GATEWAY_KEY,
-    baseURL: process.env.ANTHROPIC_BASE_URL || (process.env.NETLIFY ? process.env.NETLIFY_AI_GATEWAY_URL : undefined),
+    baseURL: versionedBase(
+      process.env.ANTHROPIC_BASE_URL || (process.env.NETLIFY ? process.env.NETLIFY_AI_GATEWAY_URL : undefined),
+      'v1',
+    ),
   })(name)
 }
 
@@ -199,8 +206,9 @@ async function generate(options: Parameters<typeof generateText>[0]) {
   } catch (err) {
     const delay = rateLimitDelay(err)
     if (delay === null) {
-      console.error(`[${site.name}] Model error (${modelName}):`, err instanceof Error ? err.message : err)
-      throw err
+      const detail = err instanceof Error ? err.message : String(err || '')
+      console.error(`[${site.name}] Model error (${modelName}):`, detail)
+      return { text: modelSetupReply(detail) } as Awaited<ReturnType<typeof generateText>>
     }
     if (delay === 0) {
       return { text: 'The door is busy right now. Ask again in a minute.' } as Awaited<ReturnType<typeof generateText>>
@@ -210,8 +218,11 @@ async function generate(options: Parameters<typeof generateText>[0]) {
     try {
       return await once(modelName)
     } catch (again) {
-      console.error(`[${site.name}] Model error (${modelName}):`, again instanceof Error ? again.message : again)
-      if (rateLimitDelay(again) === null) throw again
+      const detail = again instanceof Error ? again.message : String(again || '')
+      console.error(`[${site.name}] Model error (${modelName}):`, detail)
+      if (rateLimitDelay(again) === null) {
+        return { text: modelSetupReply(detail) } as Awaited<ReturnType<typeof generateText>>
+      }
       return { text: 'The door is busy right now. Ask again in a minute.' } as Awaited<ReturnType<typeof generateText>>
     }
   }
