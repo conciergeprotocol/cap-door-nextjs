@@ -35,7 +35,7 @@ export async function middleware(request: NextRequest) {
 
   const response = NextResponse.next()
   if (request.nextUrl.pathname === '/') {
-    const proto = request.headers.get('x-forwarded-proto') || 'http'
+    const proto = request.headers.get('x-forwarded-proto') || 'https'
     const host = request.headers.get('host') || 'localhost:3000'
     response.headers.set('Link', `<${proto}://${host}/agent.txt>; rel="agent"`)
   }
