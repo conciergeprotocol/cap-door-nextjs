@@ -70,7 +70,9 @@ search_products: tool({
 
 ## Catalog search
 
-The sample catalog is small, so the whole list is written into the concierge prompt in `business/site.ts`. The model matches "trail running shoes" to "Trail Runner Pro" without a search index. `search_products` and `get_product` still read Postgres for the current stock and the product url.
+The sample catalog is small, so the whole list is written into the concierge prompt in `business/site.ts`, along with the shipping, returns, warranty, and FAQ pages. The model matches "trail running shoes" to "Trail Runner Pro" and answers a policy question without a tool call. `search_products` and `get_product` still read Postgres for the current stock.
+
+The free AI Gateway key allows 5 Gemini requests a minute. The door spaces those calls, and waits out a rate limit once, so a few questions at the same time still get an answer. A paid key does not need that.
 
 That stops being a good idea somewhere around a hundred products, when the prompt gets expensive and slow. Two replacements, both in `search_products`:
 
@@ -83,7 +85,7 @@ That stops being a good idea somewhere around a hundred products, when the promp
 | --- | --- | --- |
 | `DATABASE_URL` | required | Postgres connection string |
 | `AI_GATEWAY_API_KEY` | | Local model calls. On Vercel, OIDC is used instead |
-| `CAP_MODEL` | `anthropic/claude-sonnet-4.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door retries with `google/gemini-2.5-flash` |
+| `CAP_MODEL` | `anthropic/claude-sonnet-4.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door uses `google/gemini-2.5-flash` |
 | `PUBLIC_URL` | request host | Origin written into `agent.txt` |
 | `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset leaves the demo log open |
 | `SEED_TOKEN` | | In production, `POST /api/seed` requires this value in `x-seed-token`. The first door request still seeds |

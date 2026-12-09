@@ -48,18 +48,64 @@ function refused(err: unknown): boolean {
   return /free tier|do not have access to this model/i.test(message)
 }
 
+// The free Gemini key allows 5 requests a minute. One answer used to spend
+// several of those on tool calls, so a single question, or a few at once, failed.
+const FREE_TIER_GAP_MS = 13_000
+let paceTail: Promise<void> = Promise.resolve()
+let nextFreeAt = 0
+
+function paceFreeTier(): Promise<void> {
+  const ticket = paceTail.then(async () => {
+    const wait = Math.max(0, nextFreeAt - Date.now())
+    nextFreeAt = Date.now() + wait + FREE_TIER_GAP_MS
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+  })
+  paceTail = ticket.then(() => undefined, () => undefined)
+  return ticket
+}
+
+function rateLimitDelay(err: unknown): number | null {
+  const message = err instanceof Error ? err.message : ''
+  const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : ''
+  if (name !== 'GatewayRateLimitError' && !/rate limit exceeded/i.test(message)) return null
+  const match = message.match(/retry after (\d+)/i)
+  const seconds = match ? Number(match[1]) : 60
+  return Math.min(Math.max(seconds, 1), 70) * 1000
+}
+
 async function generate(options: Parameters<typeof generateText>[0]) {
-  const run = (name: string) => generateText({ ...options, model: gateway(name) })
+  const run = (name: string) => generateText({ ...options, model: gateway(name), maxRetries: 0 })
+  const once = async (name: string) => {
+    if (name === FREE_TIER_MODEL) await paceFreeTier()
+    return run(name)
+  }
+
   try {
-    return await run(modelName)
-  } catch (err) {
-    if (mayFallBack && modelName !== FREE_TIER_MODEL && refused(err)) {
-      console.warn(`[${site.name}] ${modelName} is not on this key. Using ${FREE_TIER_MODEL}.`)
-      modelName = FREE_TIER_MODEL
-      return run(modelName)
+    try {
+      return await once(modelName)
+    } catch (err) {
+      if (mayFallBack && modelName !== FREE_TIER_MODEL && refused(err)) {
+        console.warn(`[${site.name}] ${modelName} is not on this key. Using ${FREE_TIER_MODEL}.`)
+        modelName = FREE_TIER_MODEL
+        return await once(modelName)
+      }
+      throw err
     }
-    console.error(`[${site.name}] Model error (${modelName}):`, err instanceof Error ? err.message : err)
-    throw err
+  } catch (err) {
+    const delay = rateLimitDelay(err)
+    if (delay === null) {
+      console.error(`[${site.name}] Model error (${modelName}):`, err instanceof Error ? err.message : err)
+      throw err
+    }
+    console.warn(`[${site.name}] ${modelName} is rate limited. Waiting ${Math.round(delay / 1000)}s.`)
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    try {
+      return await once(modelName)
+    } catch (again) {
+      console.error(`[${site.name}] Model error (${modelName}):`, again instanceof Error ? again.message : again)
+      if (rateLimitDelay(again) === null) throw again
+      return { text: 'The door is busy right now. Ask again in a minute.' } as Awaited<ReturnType<typeof generateText>>
+    }
   }
 }
 
