@@ -51,8 +51,8 @@ export default async function Home() {
         </div>
         <div className="container hero-content">
           <div className="max-w-2xl">
-            <div className="badge badge-gold mb-4">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="mr-1">
+            <div className="badge badge-gold mb-4" style={{ gap: '0.375rem' }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
                 <circle cx="12" cy="12" r="3" fill="currentColor"/>
               </svg>
