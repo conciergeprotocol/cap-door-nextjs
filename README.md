@@ -85,7 +85,7 @@ That stops being a good idea somewhere around a hundred products, when the promp
 | --- | --- | --- |
 | `DATABASE_URL` | required | Postgres connection string |
 | `AI_GATEWAY_API_KEY` | | Local model calls. On Vercel, OIDC is used instead |
-| `CAP_MODEL` | `anthropic/claude-sonnet-4.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door uses `google/gemini-2.5-flash` |
+| `CAP_MODEL` | `anthropic/claude-haiku-5.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door uses `google/gemini-2.5-flash` |
 | `PUBLIC_URL` | request host | Origin written into `agent.txt` |
 | `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset leaves the demo log open |
 | `SEED_TOKEN` | | In production, `POST /api/seed` requires this value in `x-seed-token`. The first door request still seeds |

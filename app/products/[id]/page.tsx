@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       openGraph: {
         title: `${product.name} · Harbor Goods`,
         description: product.description,
+        url: `/products/${id}`,
         type: 'website',
       },
     }

@@ -73,7 +73,6 @@ export default function TryPage() {
   const [loading, setLoading] = useState(false)
   const [agentTxt, setAgentTxt] = useState('')
   const [showRaw, setShowRaw] = useState(false)
-  const lastAssistantRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const chatInputRef = useRef<HTMLDivElement>(null)
@@ -112,23 +111,12 @@ export default function TryPage() {
     }
   }, [])
 
-  // Scroll to the start of the newest assistant message when it arrives
+  // Keep the newest answer in view, including one taller than the box
   useEffect(() => {
     if (messages.length > 0 && messages[messages.length - 1].role === 'assistant') {
-      setTimeout(() => {
-        if (lastAssistantRef.current && messagesContainerRef.current) {
-          const container = messagesContainerRef.current
-          const element = lastAssistantRef.current
-          if (element.offsetHeight > container.clientHeight) {
-            const elementTop = element.offsetTop - container.offsetTop
-            container.scrollTo({ top: Math.max(0, elementTop - 16), behavior: 'smooth' })
-          } else {
-            container.scrollTop = container.scrollHeight
-          }
-        }
-      }, 100)
+      setTimeout(scrollToBottom, 100)
     }
-  }, [messages])
+  }, [messages, scrollToBottom])
 
   // Auto-submit on ?q= parameter
   useEffect(() => {
@@ -648,12 +636,10 @@ export default function TryPage() {
                   ) : (
                     <div className="messages-list">
                       {messages.map((msg, i) => {
-                        const isLastAssistant = msg.role === 'assistant' && i === messages.length - 1
                         return (
                           <div 
                             key={i} 
                             className={`message ${msg.role}`}
-                            ref={isLastAssistant ? lastAssistantRef : undefined}
                           >
                             <div className="message-bubble">
                               {msg.role === 'assistant' ? (
