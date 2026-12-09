@@ -7,8 +7,11 @@ export type Sql = <T extends Record<string, unknown> = Record<string, unknown>>(
 
 let pool: Pool | null = null
 
-function connectionString(): string {
-  const value = process.env.DATABASE_URL || process.env.POSTGRES_URL
+export function databaseUrl(): string {
+  const value = process.env.DATABASE_URL
+    || process.env.POSTGRES_URL
+    || process.env.NETLIFY_DATABASE_URL
+    || process.env.NETLIFY_DB_URL
   if (!value) {
     throw new Error('Set DATABASE_URL to a Postgres connection string.')
   }
@@ -17,7 +20,7 @@ function connectionString(): string {
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: connectionString(), max: 10 })
+    pool = new Pool({ connectionString: databaseUrl(), max: 10 })
   }
   return pool
 }

@@ -3,14 +3,17 @@
  * The answer is built per request because the tools close over the signed-in account.
  */
 
+import { createAnthropic } from '@ai-sdk/anthropic'
+import { createGoogle } from '@ai-sdk/google'
 import { generateText, gateway } from 'ai'
+import { headers } from 'next/headers'
 import { createAnswer } from '@conciergeprotocol/agent'
 import { createCapHandler } from '@conciergeprotocol/server'
 import { threadKind } from '@/business/intent'
 import { instructions, site } from '@/business/site'
 import { createTools, executeOrder, logConversation, type CatalogItem } from '@/business/tools'
 import { ensureSeeded } from './seed'
-import { query } from './db'
+import { databaseUrl, query } from './db'
 import { verifyPassword } from './passwords'
 
 type CapHandler = Awaited<ReturnType<typeof createCapHandler>>
@@ -22,25 +25,95 @@ let handlerPromise: Promise<CapHandler> | null = null
 let modelName = process.env.CAP_MODEL || DEFAULT_MODEL
 const mayFallBack = !process.env.CAP_MODEL
 
-export function getDoorOrigin(request?: Request): string {
-  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '')
+function firstHeader(value: string | null): string {
+  return (value || '').split(',')[0].trim()
+}
 
-  if (request) {
-    try {
-      const url = new URL(request.url)
-      const proto = request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '')
-      const host = request.headers.get('host') || url.host
-      return `${proto}://${host}`
-    } catch {
-      // Fall through to the host environment.
-    }
-  }
-
+/** Used when this response has no host: an explicit URL, then the platform's own. */
+export function envOrigin(): string {
+  const pub = process.env.PUBLIC_URL?.replace(/\/$/, '')
+  if (pub) return pub
+  const netlify = process.env.URL || process.env.DEPLOY_PRIME_URL
+  if (netlify) return netlify.replace(/\/$/, '')
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
     return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   }
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
   return 'http://localhost:3000'
+}
+
+function originFromRequest(request: Request): string | null {
+  try {
+    const url = new URL(request.url)
+    const proto = firstHeader(request.headers.get('x-forwarded-proto')) || url.protocol.replace(':', '')
+    const host = firstHeader(request.headers.get('x-forwarded-host'))
+      || firstHeader(request.headers.get('host'))
+      || url.host
+    if (!host) return null
+    return `${proto}://${host}`
+  } catch {
+    return null
+  }
+}
+
+export function getDoorOrigin(request?: Request): string {
+  if (request) return originFromRequest(request) || envOrigin()
+  return envOrigin()
+}
+
+/** The host that served this request, so a new deploy does not inherit another domain. */
+export async function doorOrigin(request?: Request): Promise<string> {
+  if (request) {
+    const fromRequest = originFromRequest(request)
+    if (fromRequest) return fromRequest
+  }
+  try {
+    const h = await headers()
+    const host = firstHeader(h.get('x-forwarded-host')) || firstHeader(h.get('host'))
+    if (host) {
+      const proto = firstHeader(h.get('x-forwarded-proto'))
+        || (host.includes('localhost') || host.startsWith('127.') ? 'http' : 'https')
+      return `${proto}://${host}`
+    }
+  } catch {
+    // headers() throws outside a request.
+  }
+  return envOrigin()
+}
+
+function usesNetlifyGateway(): boolean {
+  if (process.env.AI_GATEWAY_API_KEY) return false
+  return Boolean(process.env.NETLIFY || process.env.NETLIFY_AI_GATEWAY_URL || process.env.ANTHROPIC_BASE_URL)
+}
+
+// Netlify's gateway serves claude-haiku-5-5. gemini-2.5-flash is not in that list,
+// so a refused Haiku call falls back to the cheapest flash model they do serve.
+function netlifyModelId(id: string): string {
+  if (id === DEFAULT_MODEL) return 'claude-haiku-5-5'
+  if (id === FREE_TIER_MODEL) return 'gemini-3.1-flash-lite'
+  return id.includes('/') ? id.slice(id.indexOf('/') + 1) : id
+}
+
+function netlifyLanguageModel(id: string) {
+  const name = netlifyModelId(id)
+  if (name.startsWith('gemini')) {
+    return createGoogle({
+      apiKey: process.env.GEMINI_API_KEY || process.env.NETLIFY_AI_GATEWAY_KEY,
+      baseURL: process.env.GOOGLE_GEMINI_BASE_URL,
+    })(name)
+  }
+  return createAnthropic({
+    apiKey: process.env.ANTHROPIC_API_KEY || process.env.NETLIFY_AI_GATEWAY_KEY,
+    baseURL: process.env.ANTHROPIC_BASE_URL,
+  })(name)
+}
+
+function languageModel(id: string) {
+  return usesNetlifyGateway() ? netlifyLanguageModel(id) : gateway(id)
+}
+
+export function activeModelId(): string {
+  return usesNetlifyGateway() ? netlifyModelId(modelName) : modelName
 }
 
 function refused(err: unknown): boolean {
@@ -74,7 +147,7 @@ function rateLimitDelay(err: unknown): number | null {
 }
 
 async function generate(options: Parameters<typeof generateText>[0]) {
-  const run = (name: string) => generateText({ ...options, model: gateway(name), maxRetries: 0 })
+  const run = (name: string) => generateText({ ...options, model: languageModel(name), maxRetries: 0 })
   const once = async (name: string) => {
     if (name === FREE_TIER_MODEL) await paceFreeTier()
     return run(name)
@@ -119,14 +192,15 @@ function dedupeItems(items: CatalogItem[]): CatalogItem[] {
 }
 
 async function initHandler(): Promise<CapHandler> {
-  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL || ''
-  if (!databaseUrl) throw new Error('Set DATABASE_URL to a Postgres connection string.')
+  const postgresUrl = databaseUrl()
 
   await ensureSeeded()
-  const baseUrl = getDoorOrigin()
+  const baseUrl = envOrigin()
 
   return createCapHandler({
-    waitMs: 240_000,
+    // Finish the answer in this response. A 202 leaves work running after the
+    // response, and Netlify ends the function then, so the poll stays "working".
+    waitMs: process.env.NETLIFY ? 55_000 : 240_000,
     agent: {
       name: site.name,
       chat: `${baseUrl}/try`,
@@ -146,15 +220,16 @@ async function initHandler(): Promise<CapHandler> {
         }
       }
 
+      const origin = await doorOrigin()
       const session = createTools({
         account: input.account,
         scope: input.scope,
-        baseUrl,
+        baseUrl: origin,
       })
       const answer = await createAnswer({
-        model: modelName,
+        model: activeModelId(),
         generate,
-        instructions: instructions(baseUrl),
+        instructions: instructions(origin),
         tools: session.tools,
         executeWrites: input.scope === 'write',
         dailyTokens: Number(process.env.CAP_DAILY_TOKENS || 500_000),
@@ -207,7 +282,7 @@ async function initHandler(): Promise<CapHandler> {
     },
     dailyLimit: Number(process.env.CAP_DAILY_LIMIT || 100),
     publicUrl: process.env.PUBLIC_URL || '',
-    databaseUrl,
+    databaseUrl: postgresUrl,
     hint: site.demoHint,
     allowHttpClients: !process.env.VERCEL,
   })
@@ -228,7 +303,7 @@ export async function handleCapRequest(request: Request): Promise<Response> {
     const handler = await getHandler()
     const response = await handler.handle(request)
     const headers = new Headers(response.headers)
-    headers.set('x-cap-model', modelName)
+    headers.set('x-cap-model', activeModelId())
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,

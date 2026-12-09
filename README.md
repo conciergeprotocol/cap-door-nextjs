@@ -4,6 +4,20 @@ A Next.js store with a [Concierge Agent Protocol](https://conciergeprotocol.org)
 
 Harbor Goods is the sample company. The protocol wiring is in `lib/cap.ts`. The company is in `business/`.
 
+See it live: https://demo.conciergeprotocol.org
+
+## Deploy
+
+A new deploy uses its own domain for `agent.txt`, canonical URLs, and `og:url`. Nothing is pinned to the demo host.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fconciergeprotocol%2Fcap-door-nextjs&project-name=cap-door&repository-name=cap-door&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
+
+The Vercel button provisions Neon Postgres, which sets `DATABASE_URL`. Model calls use the AI Gateway through OIDC, so no key is needed.
+
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/conciergeprotocol/cap-door-nextjs)
+
+The Netlify button builds with `bun run build`. `@netlify/database` provisions Postgres and the door reads `NETLIFY_DATABASE_URL` or `NETLIFY_DB_URL`. Model calls use the Netlify AI Gateway variables that the platform injects. `AI_GATEWAY_API_KEY` overrides that when you set one.
+
 ## Run it
 
 Postgres has to be reachable before the first request. A local database is enough:
@@ -15,7 +29,7 @@ docker run --name harbor-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=harbor 
 ```sh
 bun install
 cp .env.example .env.local
-# Set DATABASE_URL and AI_GATEWAY_API_KEY
+# Set DATABASE_URL. AI_GATEWAY_API_KEY is only needed locally.
 bun dev
 ```
 
@@ -83,8 +97,8 @@ That stops being a good idea somewhere around a hundred products, when the promp
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | required | Postgres connection string |
-| `AI_GATEWAY_API_KEY` | | Local model calls. On Vercel, OIDC is used instead |
+| `DATABASE_URL` | required | Postgres connection string. Netlify also accepts `NETLIFY_DATABASE_URL` or `NETLIFY_DB_URL` |
+| `AI_GATEWAY_API_KEY` | | Local model calls, or an override. On Vercel, OIDC is used. On Netlify, the injected AI Gateway is used |
 | `CAP_MODEL` | `anthropic/claude-haiku-5.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door uses `google/gemini-2.5-flash` |
 | `PUBLIC_URL` | request host | Origin written into `agent.txt` |
 | `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset leaves the demo log open |
@@ -100,6 +114,8 @@ That stops being a good idea somewhere around a hundred products, when the promp
 | `/cap/v1/messages` | Ask |
 | `/oauth` | Device login |
 | `/try` | The page a person uses |
+
+`/cap/v1`, `/oauth`, and `/try` run on Node, not the edge, because the door uses the Postgres driver.
 
 An ask waits up to 4 minutes for the model, then returns the answer in that same response. The try page stops polling after 90 seconds and shows an error instead of leaving the box on "working".
 

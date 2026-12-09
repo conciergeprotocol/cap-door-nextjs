@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { site } from '@/business/site'
-import { getDoorOrigin } from '@/lib/cap'
+import { doorOrigin } from '@/lib/cap'
 
-export function Footer() {
-  const origin = getDoorOrigin()
+export async function Footer() {
+  const origin = await doorOrigin()
   const checkUrl = `https://conciergeprotocol.org/check?domain=${new URL(origin).host}`
 
   return (
