@@ -18,6 +18,14 @@ The Vercel button provisions Neon Postgres, which sets `DATABASE_URL`. Model cal
 
 The Netlify button builds with `bun run build`. `@netlify/database` provisions Postgres and the door reads `NETLIFY_DATABASE_URL` or `NETLIFY_DB_URL`. Model calls use the Netlify AI Gateway variables that the platform injects. `AI_GATEWAY_API_KEY` overrides that when you set one.
 
+## Model
+
+The deploy button starts the site. The model needs a funded gateway after that. Until it has one, the try page says "The model is not set up" and includes what the provider returned.
+
+**Vercel.** Calls use AI Gateway through OIDC, so no key is needed. The free monthly credit does not cover Haiku. Without paid credits the door drops to `google/gemini-2.5-flash`, which allows 5 requests a minute. Add credits under AI Gateway in the team dashboard.
+
+**Netlify.** The team has to be on a credit-based plan (Free, Personal, or Pro), with AI Features on and credits left. The gateway turns on after the first production deploy. Do not set `ANTHROPIC_API_KEY` or `ANTHROPIC_BASE_URL`. If either is set, Netlify will not inject its own, and the call fails. Usage draws from the same credit pool, at 180 credits per $1 of tokens.
+
 ## Run it
 
 Postgres has to be reachable before the first request. A local database is enough:
@@ -98,7 +106,7 @@ That stops being a good idea somewhere around a hundred products, when the promp
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | required | Postgres connection string. Netlify also accepts `NETLIFY_DATABASE_URL` or `NETLIFY_DB_URL` |
-| `AI_GATEWAY_API_KEY` | | Local model calls, or an override. On Vercel, OIDC is used. On Netlify, the injected AI Gateway is used |
+| `AI_GATEWAY_API_KEY` | | Local model calls, or an override. On Vercel, OIDC is used and the team needs AI Gateway credits. On Netlify, the injected gateway is used. See [Model](#model) |
 | `CAP_MODEL` | `anthropic/claude-haiku-5.5` | Model id on the [AI Gateway](https://vercel.com/docs/ai-gateway). When this is unset and the key is refused, the door uses `google/gemini-2.5-flash` |
 | `PUBLIC_URL` | request host | Origin written into `agent.txt` |
 | `DASHBOARD_PASSWORD` | | Basic auth password for `/dashboard`. Unset leaves the demo log open |
