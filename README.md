@@ -117,7 +117,7 @@ That stops being a good idea somewhere around a hundred products, when the promp
 
 `/cap/v1`, `/oauth`, and `/try` run on Node, not the edge, because the door uses the Postgres driver.
 
-An ask waits up to 4 minutes for the model, then returns the answer in that same response. The try page stops polling after 90 seconds and shows an error instead of leaving the box on "working".
+An ask waits for the model, then returns the answer in that same response. On Vercel that wait is 4 minutes. On Netlify it stays inside the platform's 60 second limit, and a short reply cap keeps a slow answer from turning into a 202. The try page stops polling after 90 seconds and shows an error instead of leaving the box on "working".
 
 ## License
 
